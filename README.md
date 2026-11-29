@@ -1,41 +1,50 @@
 # MoveOut
 
-Aplicación Android de bienestar digital que interrumpe el uso prolongado del teléfono con pausas activas guiadas.
+Aplicación Android de bienestar digital que ayuda a regular el uso del teléfono: detecta el uso
+prolongado, interviene de forma gradual y propone pausas activas guiadas.
 
-Proyecto de la asignatura ICC733-1, Universidad de La Frontera. Este repositorio contiene el módulo de ejercicios y pausas.
+Proyecto de la asignatura ICC733-1, Universidad de La Frontera.
 
 ## Características
 
-- Catálogo de ejercicios con configuración personal y exclusión.
-- Pausas guiadas por cámara con conteo automático de repeticiones, o en modo manual.
-- Procesamiento de video exclusivamente en el dispositivo: no se envía ni se almacena.
+- **Reglas de uso:** sesiones largas, uso frecuente y límite diario por aplicación.
+- **Intervenciones graduales:** recomendación, insistencia o limitación temporal.
+- **Modos de contexto:** configuración según el lugar o la actividad.
+- **Pausas activas:** catálogo de ejercicios personalizable, guiado por cámara o en modo manual.
+- **Ruleta y recompensas:** tipo de pausa al azar y extensiones de tiempo controladas por el servidor.
+- **Seguimiento:** métricas de uso, rachas, desafíos y trofeos.
+- **Privacidad:** el video se procesa solo en el dispositivo; no se envía ni se almacena.
 
 ## Tecnologías
 
 | Capa | Tecnologías |
 |---|---|
 | Interfaz | TypeScript, ReactLynx |
-| Android | Kotlin, CameraX, MediaPipe Pose Landmarker |
+| Android | Kotlin, CameraX, MediaPipe Pose Landmarker, Room, WorkManager |
 | API | Python, FastAPI, Pydantic, SQLAlchemy |
 | Datos | PostgreSQL, Alembic |
 | Infraestructura | Docker Compose |
 
 ## Arquitectura
 
-Arquitectura cliente-servidor.
+Cliente-servidor, con un cliente que prioriza el funcionamiento local: las reglas se evalúan en el
+teléfono y las operaciones se sincronizan cuando hay conexión.
 
 ```mermaid
 flowchart LR
     subgraph Teléfono
-        UI[Interfaz ReactLynx] <-->|Módulo nativo| Host[Host Kotlin<br/>CameraX y MediaPipe]
+        UI[Interfaz ReactLynx] <-->|Módulos nativos| Host[Host Kotlin<br/>monitoreo, cámara y MediaPipe]
+        Host <--> Local[(Almacenamiento local)]
     end
-    UI -->|JSON| API[API FastAPI]
-    API --> DB[(PostgreSQL)]
+    Host <-->|HTTPS y JSON| API[API FastAPI]
+    API <--> DB[(PostgreSQL)]
 ```
 
-- **Aplicación:** las pantallas dependen de interfaces de datos, con una implementación simulada y otra que consume la API.
-- **Detección de postura:** el módulo nativo obtiene los puntos del cuerpo y los validadores en TypeScript cuentan las repeticiones.
-- **Backend:** monolito modular. Cada módulo se divide en `api`, `application`, `domain` e `infrastructure`.
+- **Aplicación:** Clean Architecture con capas de presentación, aplicación, dominio e infraestructura.
+- **Backend:** monolito modular. Cada módulo se divide en `api`, `application`, `domain` e
+  `infrastructure`.
+- **Módulos:** cuentas; contextos y reglas; uso e intervenciones; pausas y verificación; ruleta y
+  recompensas; gamificación y métricas.
 
 ## Estructura
 
