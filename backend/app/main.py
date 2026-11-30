@@ -1,0 +1,8 @@
+from fastapi import FastAPI
+
+from app.modules.health.api import router as health_router
+from app.shared.error_handlers import install_error_handlers
+
+app = FastAPI(title="MoveOut API", version="1.0")
+install_error_handlers(app)
+app.include_router(health_router)  # /health va en la raíz
