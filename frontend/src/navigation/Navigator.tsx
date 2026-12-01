@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from '@lynx-js/react';
 import type { ReactNode } from '@lynx-js/react';
 
 import type { Route } from './routes.js';
+import { useAndroidBack } from './useAndroidBack.js';
 
 interface Navigation {
   route: Route;
@@ -24,6 +25,8 @@ export function NavigationProvider({ initial, children }: { initial: Route; chil
     back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
     reset: (route) => setStack([route]),
   };
+
+  useAndroidBack(stack.length > 1, navigation.back);
 
   return <NavigationContext.Provider value={navigation}>{children}</NavigationContext.Provider>;
 }
