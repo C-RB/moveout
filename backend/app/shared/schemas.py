@@ -1,4 +1,20 @@
-from pydantic import BaseModel
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import AwareDatetime, BaseModel, BeforeValidator
+
+from app.shared.acknowledgement import Acknowledgement
+
+
+def _require_utc_text(value: object) -> object:
+    if not (isinstance(value, str) and value.endswith("Z")):
+        raise ValueError("must be a UTC instant ending in Z")
+    return value
+
+
+# El contrato no admite marcas numéricas ni otras zonas horarias.
+Instant = Annotated[AwareDatetime, BeforeValidator(_require_utc_text)]
 
 
 class PaginationOut(BaseModel):
@@ -8,3 +24,17 @@ class PaginationOut(BaseModel):
     @classmethod
     def after(cls, next_cursor: str | None) -> "PaginationOut":
         return cls(next_cursor=next_cursor, has_more=next_cursor is not None)
+
+
+class AckOut(BaseModel):
+    event_id: uuid.UUID
+    status: str
+    received_at: datetime
+
+    @classmethod
+    def from_acknowledgement(cls, ack: Acknowledgement) -> "AckOut":
+        return cls(event_id=ack.event_id, status=ack.status, received_at=ack.received_at)
+
+
+class AckResponse(BaseModel):
+    data: AckOut
