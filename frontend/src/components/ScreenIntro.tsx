@@ -12,7 +12,7 @@ export function ScreenIntro({ eyebrow, title }: ScreenIntroProps) {
   return (
     <view style={{ ...column, gap: spacing.xs }}>
       <AppText variant="caption" color={colors.accent}>{eyebrow}</AppText>
-      <AppText variant="title">{title}</AppText>
+      <AppText variant="screenName">{title}</AppText>
     </view>
   );
 }

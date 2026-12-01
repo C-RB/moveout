@@ -52,7 +52,7 @@ export function ExcludedExercisesScreen({ onSelectTab }: { onSelectTab: (tab: Ta
       <Header title="Ejercicios excluidos" onBack={back} />
       <Body>
         <Card>
-          <AppText variant="caption">Excluye los ejercicios para que no se sugieran en pausas automáticas</AppText>
+          <AppText align="center" color={colors.textSubtle}>Excluye los ejercicios para que no se sugieran en pausas automáticas</AppText>
         </Card>
         {state.status === 'loading' && <StatusMessage text="Cargando…" />}
         {state.status === 'error' && <StatusMessage text={state.message} />}
@@ -72,7 +72,7 @@ export function ExcludedExercisesScreen({ onSelectTab }: { onSelectTab: (tab: Ta
             </view>
           </Card>
         ))}
-        <Button label="Reactivar todas las sugerencias" onTap={reactivateAll} />
+        <Button label="Reactivar Todas las Sugerencias" onTap={reactivateAll} />
       </Body>
       <TabBar active="profile" onSelect={onSelectTab} />
     </Screen>

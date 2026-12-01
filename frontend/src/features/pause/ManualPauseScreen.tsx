@@ -54,7 +54,7 @@ export function ManualPauseScreen({ exerciseId }: { exerciseId: string }) {
         {progress.restRemaining > 0 && (
           <RestCard seconds={progress.restRemaining} nextSet={progress.currentSet} onSkip={progress.skipRest} />
         )}
-        {exercise.steps[0] && <Callout title="Consejo" text={exercise.steps[0]} />}
+        {exercise.steps[0] && <Callout icon="flame" title="¡Tú tienes el control!" text={exercise.steps[0]} />}
       </Body>
       <Footer>
         <Button label="Marcar repetición (+1)" onTap={progress.addRep} />

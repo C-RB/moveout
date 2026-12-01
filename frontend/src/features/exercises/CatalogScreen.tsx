@@ -1,3 +1,4 @@
+import { IconButton } from '../../components/IconButton.js';
 import { useState } from '@lynx-js/react';
 
 import { exerciseRepository } from '../../api/services.js';
@@ -46,7 +47,7 @@ function ExerciseCard({ exercise }: { exercise: Exercise }) {
   const { push } = useNavigation();
   return (
     <Card>
-      <view style={spaceBetween}>
+      <view style={{ ...spaceBetween, gap: spacing.md }}>
         <view
           bindtap={() => push({ name: 'exerciseDetail', exerciseId: exercise.id })}
           style={{ ...column, ...fill, gap: spacing.xs }}
@@ -59,9 +60,7 @@ function ExerciseCard({ exercise }: { exercise: Exercise }) {
             {exercise.sets} series · {workLabel(exercise)}
           </AppText>
         </view>
-        <view bindtap={() => push({ name: 'exerciseConfig', exerciseId: exercise.id })}>
-          <AppText variant="caption" color={colors.accent}>Editar</AppText>
-        </view>
+        <IconButton icon="editDark" background={colors.textPrimary} onTap={() => push({ name: 'exerciseConfig', exerciseId: exercise.id })} />
       </view>
     </Card>
   );
@@ -78,7 +77,7 @@ export function CatalogScreen({ onSelectTab }: { onSelectTab: (tab: TabId) => vo
         title="Catálogo de pausas"
         subtitle="Configura los movimientos que se activarán durante tus pausas automáticas."
       />
-      <view style={{ ...row, gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.lg }}>
+      <view style={{ ...row, flexWrap: 'wrap', gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.lg }}>
         {filters.map((item) => (
           <Chip key={item.id} label={item.label} selected={filter === item.id} onTap={() => setFilter(item.id)} />
         ))}
@@ -100,7 +99,12 @@ export function CatalogScreen({ onSelectTab }: { onSelectTab: (tab: TabId) => vo
         {state.status === 'ready' &&
           [...groupByCategory(applyFilter(state.data, filter, difficulty))].map(([category, items]) => (
             <view key={category} style={{ ...column, gap: spacing.md }}>
-              <SectionTitle>{category}</SectionTitle>
+              <view style={spaceBetween}>
+                <SectionTitle>{category}</SectionTitle>
+                <AppText variant="caption" color={colors.accent}>
+                  {items.length === 1 ? '1 ejercicio' : `${items.length} ejercicios`}
+                </AppText>
+              </view>
               {items.map((exercise) => (
                 <ExerciseCard key={exercise.id} exercise={exercise} />
               ))}
