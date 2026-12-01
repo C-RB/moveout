@@ -21,7 +21,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    // El modelo de MediaPipe pesa ~9 MB: no se versiona (ver scripts/fetch-pose-model.sh).
+    // El modelo de MediaPipe no se versiona (scripts/fetch-pose-model.sh).
     androidResources { noCompress += "task" }
 }
 
@@ -29,7 +29,6 @@ val lynxVersion = "4.2.0"
 val cameraXVersion = "1.4.2"
 
 dependencies {
-    // Lynx
     implementation("org.lynxsdk.lynx:lynx:$lynxVersion")
     implementation("org.lynxsdk.lynx:lynx-jssdk:$lynxVersion")
     implementation("org.lynxsdk.lynx:lynx-trace:$lynxVersion")
@@ -38,11 +37,10 @@ dependencies {
     implementation("org.lynxsdk.lynx:lynx-service-http:$lynxVersion")
     implementation("org.lynxsdk.lynx:lynx-service-log:$lynxVersion")
     implementation("org.lynxsdk.lynx:service-api:$lynxVersion")
-    // Fresco 2.x: la 3.x cierra la app al dibujar una imagen (CloseableBitmap pasó a ser interfaz).
+    // Fresco 3.x cierra la app al dibujar una imagen.
     implementation("com.facebook.fresco:fresco:2.3.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Cámara y MediaPipe
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")

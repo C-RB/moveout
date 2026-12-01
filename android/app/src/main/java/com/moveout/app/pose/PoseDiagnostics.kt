@@ -2,7 +2,6 @@ package com.moveout.app.pose
 
 import android.util.Log
 
-/** Resume en el registro lo que ve MediaPipe (solo números, nunca imágenes). */
 class PoseDiagnostics {
     private var frames = 0
     private var framesWithPerson = 0

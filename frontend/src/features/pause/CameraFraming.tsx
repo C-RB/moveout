@@ -1,21 +1,18 @@
 import type { CSSProperties } from '@lynx-js/types';
 
 import { AppText } from '../../components/AppText.js';
+import { Badge } from '../../components/Badge.js';
 import { centered } from '../../theme/layout.js';
 import { colors, radius, spacing } from '../../theme/tokens.js';
 import { framingPhoto } from './framingPhoto.js';
 
-const badge: CSSProperties = {
-  position: 'absolute',
-  left: spacing.md,
-  top: spacing.md,
-  paddingLeft: spacing.sm,
-  paddingRight: spacing.sm,
-  paddingTop: spacing.xs,
-  paddingBottom: spacing.xs,
-  borderRadius: radius.small,
-  backgroundColor: colors.surface,
-};
+const PHOTO_HEIGHT = '220px';
+
+const frame: CSSProperties = { height: PHOTO_HEIGHT, borderRadius: radius.large, overflow: 'hidden' };
+
+const photo: CSSProperties = { width: '100%', height: PHOTO_HEIGHT };
+
+const badgePosition: CSSProperties = { position: 'absolute', left: spacing.md, top: spacing.md };
 
 const guide: CSSProperties = {
   ...centered,
@@ -33,10 +30,10 @@ const guide: CSSProperties = {
 
 export function CameraFraming() {
   return (
-    <view style={{ height: '220px', borderRadius: radius.large, overflow: 'hidden' }}>
-      <image src={framingPhoto} mode="aspectFill" style={{ width: '100%', height: '220px' }} />
-      <view style={badge}>
-        <AppText variant="label" color={colors.textPrimary}>CÁMARA ACTIVA</AppText>
+    <view style={frame}>
+      <image src={framingPhoto} mode="aspectFill" style={photo} />
+      <view style={badgePosition}>
+        <Badge label="CÁMARA ACTIVA" tone="solid" />
       </view>
       <view style={guide}>
         <AppText variant="label" color={colors.accent}>ENCUADRA AQUÍ</AppText>

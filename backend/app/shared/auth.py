@@ -1,4 +1,3 @@
-"""Autenticación por Bearer access token: JWT HS256 con el id del usuario en `sub`."""
 import uuid
 
 import jwt

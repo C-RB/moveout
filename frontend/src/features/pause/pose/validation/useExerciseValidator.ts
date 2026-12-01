@@ -12,7 +12,6 @@ const NO_VALIDATOR_RESULT: ValidatorResult = {
   phase: 'standing',
 };
 
-/** Evalúa cada cuadro con el validador del ejercicio; el estado no provoca renders. */
 export function useExerciseValidator(validatorId: string | undefined, level: number) {
   const stateRef = useRef<ValidatorState>(initialState());
   const validate = validatorId ? exerciseRegistry[validatorId]?.levels[level] : undefined;

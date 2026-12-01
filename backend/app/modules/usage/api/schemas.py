@@ -1,4 +1,3 @@
-"""Forma JSON del evento de cobertura, según los contratos."""
 import uuid
 from typing import Literal
 

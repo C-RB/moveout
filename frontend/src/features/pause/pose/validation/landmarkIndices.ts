@@ -1,4 +1,4 @@
-/** Índices de los 33 puntos de MediaPipe Pose. */
+// Índices de MediaPipe Pose.
 export const NOSE = 0;
 export const LEFT_SHOULDER = 11;
 export const RIGHT_SHOULDER = 12;
@@ -13,5 +13,4 @@ export const RIGHT_KNEE = 26;
 export const LEFT_ANKLE = 27;
 export const RIGHT_ANKLE = 28;
 
-/** Bajo esta visibilidad un punto no se considera confiable. */
 export const MIN_VISIBILITY = 0.5;

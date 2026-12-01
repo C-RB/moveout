@@ -1,4 +1,3 @@
-"""Registro de cobertura de monitoreo (#53)."""
 from collections.abc import Callable
 
 from app.modules.usage.domain.entities import CoverageEvent
@@ -21,7 +20,7 @@ class CoverageService:
 
     def _acknowledge_retry(self, event: CoverageEvent) -> Acknowledgement:
         original = self._coverage.get(event.event_id)
-        # Incluye el caso de un UUID usado por otra persona: no se revela nada de su evento.
+        # También cubre el UUID de otra persona, sin revelar su evento.
         if original.event != event:
             raise ApiError(409, "IDEMPOTENCY_CONFLICT")
         return Acknowledgement(event.event_id, "DUPLICATE", original.received_at)

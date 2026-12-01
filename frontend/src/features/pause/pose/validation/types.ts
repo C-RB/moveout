@@ -1,4 +1,4 @@
-/** Punto del cuerpo según MediaPipe; x e y normalizados entre 0 y 1. */
+// x e y van de 0 a 1.
 export type Landmark = {
   x: number;
   y: number;
@@ -11,12 +11,11 @@ export type ValidatorPhase = 'standing' | 'descending' | 'hold' | 'ascending';
 export type ValidatorResult = {
   ok: boolean;
   feedback: string | null;
-  /** Verdadero solo en el cuadro que cierra una repetición. */
+  // Solo en el cuadro que cierra la repetición.
   repCompleted: boolean;
   phase: ValidatorPhase;
 };
 
-/** Se conserva entre cuadros. */
 export type ValidatorState = {
   phase: ValidatorPhase;
 };

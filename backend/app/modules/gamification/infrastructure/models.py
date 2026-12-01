@@ -1,4 +1,3 @@
-"""Mapeo de las tablas de trofeos. El esquema lo define alembic/sql/."""
 import uuid
 from datetime import datetime
 

@@ -1,4 +1,3 @@
-"""Casos de uso del catálogo (#32, #33)."""
 import uuid
 from dataclasses import dataclass
 
@@ -54,7 +53,6 @@ class CatalogService:
         if context_id is not None:
             criteria = self._restrict_to_context(criteria, context_id)
         after = decode_cursor(cursor) if cursor else None
-        # Se pide uno de más para saber si hay otra página.
         found = self._exercises.find_published(criteria, after, limit + 1)
         page = found[:limit]
         has_more = len(found) > limit

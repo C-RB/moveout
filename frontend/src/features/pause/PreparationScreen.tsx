@@ -4,15 +4,15 @@ import { useExercise } from '../exercises/useExercise.js';
 import { ScreenIntro } from '../../components/ScreenIntro.js';
 import { Button } from '../../components/Button.js';
 import { Callout } from '../../components/Callout.js';
+import { LoadStatusScreen } from '../../components/LoadStatusScreen.js';
 import { Body, Footer, Screen } from '../../components/Screen.js';
-import { StatusMessage } from '../../components/StatusMessage.js';
 import { useNavigation } from '../../navigation/Navigator.js';
 
 export function PreparationScreen({ exerciseId }: { exerciseId: string }) {
   const { push } = useNavigation();
   const state = useExercise(exerciseId);
 
-  if (state.status !== 'ready') return <Screen><StatusMessage text="Cargando…" /></Screen>;
+  if (state.status !== 'ready') return <LoadStatusScreen state={state} />;
 
   return (
     <Screen>

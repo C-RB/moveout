@@ -1,39 +1,35 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { AppText } from '../../components/AppText.js';
 import { Stepper } from '../../components/Stepper.js';
 import { Button } from '../../components/Button.js';
 import { Callout } from '../../components/Callout.js';
-import { Card } from '../../components/Card.js';
 import { Header } from '../../components/Header.js';
+import { InfoTag } from '../../components/InfoTag.js';
+import { LoadStatusScreen } from '../../components/LoadStatusScreen.js';
 import { Body, Footer, Screen } from '../../components/Screen.js';
 import { SectionTitle } from '../../components/SectionTitle.js';
-import { StatusMessage } from '../../components/StatusMessage.js';
-import { Toggle } from '../../components/Toggle.js';
 import { TabBar } from '../../components/TabBar.js';
 import type { TabId } from '../../components/TabBar.js';
+import { ToggleCard } from '../../components/ToggleCard.js';
 import { useNavigation } from '../../navigation/Navigator.js';
 import { spacing } from '../../theme/tokens.js';
-import { column, fill, row, spaceBetween } from '../../theme/layout.js';
-import { InfoTag } from './InfoTag.js';
+import { row } from '../../theme/layout.js';
 import { difficultyLabel } from './labels.js';
 import { useExerciseConfig } from './useExerciseConfig.js';
+
+const tags: CSSProperties = { ...row, flexWrap: 'wrap', gap: spacing.sm };
 
 interface ExerciseConfigScreenProps {
   exerciseId: string;
   onSelectTab: (tab: TabId) => void;
 }
 
-/** Configuración personal del ejercicio: series, tiempos, contextos y exclusión. */
 export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfigScreenProps) {
   const { back } = useNavigation();
   const { state, draft, saveFailed, updateDraft, saveDraft } = useExerciseConfig(exerciseId);
 
   if (state.status !== 'ready' || !draft) {
-    return (
-      <Screen>
-        <Header title="Configuración de Pausa" onBack={back} />
-        <StatusMessage text={state.status === 'error' ? state.message : 'Cargando…'} />
-      </Screen>
-    );
+    return <LoadStatusScreen state={state} title="Configuración de Pausa" onBack={back} />;
   }
 
   const { exercise } = state.data;
@@ -47,7 +43,7 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
       <Header title="Configuración de Pausa" subtitle={exercise.name} onBack={back} />
       <Body>
         <SectionTitle>Detalles del ejercicio</SectionTitle>
-        <view style={{ ...row, flexWrap: 'wrap', gap: spacing.sm }}>
+        <view style={tags}>
           <InfoTag label={exercise.categoryLabel} />
           <InfoTag label={difficultyLabel[exercise.difficulty]} />
           <InfoTag label={exercise.requiresCamera ? 'Requiere cámara' : 'No requiere cámara'} />
@@ -83,15 +79,10 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
         <SectionTitle>Contextos permitidos</SectionTitle>
         <AppText variant="caption">Podrás elegirlos cuando la app tenga tus contextos.</AppText>
 
-        <Card>
-          <view style={spaceBetween}>
-            <view style={{ ...column, ...fill }}>
-              <AppText>Excluir este ejercicio</AppText>
-              <AppText variant="caption">No se mostrará en pausas aleatorias</AppText>
-            </view>
-            <Toggle value={draft.excluded} onChange={(excluded) => updateDraft({ excluded })} />
-          </view>
-        </Card>
+        <ToggleCard value={draft.excluded} onChange={(excluded) => updateDraft({ excluded })}>
+          <AppText>Excluir este ejercicio</AppText>
+          <AppText variant="caption">No se mostrará en pausas aleatorias</AppText>
+        </ToggleCard>
         {saveFailed && (
           <Callout tone="warning" title="No se guardó" text="Revisa la conexión y vuelve a abrir esta pantalla." />
         )}

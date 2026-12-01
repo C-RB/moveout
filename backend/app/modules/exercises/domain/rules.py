@@ -1,4 +1,3 @@
-"""Reglas de personalización de ejercicios (RF-20, RF-21)."""
 import uuid
 from dataclasses import replace
 
@@ -9,14 +8,14 @@ from app.modules.exercises.domain.entities import (
     PreferenceValues,
 )
 
-# Límites propuestos: los contratos muestran el esquema pero no fijan los valores.
+# El contrato no fija estos límites.
 MIN_SETS, MAX_SETS = 1, 10
 MIN_ACTIVE_SECONDS, MAX_ACTIVE_SECONDS = 5, 300
 MAX_REST_SECONDS = 300
 
 
 def default_preference(exercise: Exercise) -> Preference:
-    """Valores del catálogo; `version` 0 indica que el usuario aún no guarda nada."""
+    """La versión 0 indica que no hay nada guardado."""
     values = PreferenceValues(
         sets=exercise.configuration.sets,
         active_seconds=exercise.configuration.active_seconds,

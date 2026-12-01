@@ -7,7 +7,6 @@ export interface SetTimer {
   toggle: () => void;
 }
 
-/** Cuenta regresiva de una serie; al terminar queda detenida y lista para la siguiente. */
 export function useSetTimer(durationSeconds: number, onFinish: () => void): SetTimer {
   const [elapsed, setElapsed] = useState(0);
   const [isRunning, setIsRunning] = useState(false);

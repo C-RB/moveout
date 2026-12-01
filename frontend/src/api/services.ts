@@ -7,7 +7,6 @@ import {
 import { isApiConfigured } from './http/config.js';
 import { httpExerciseRepository, httpPreferenceRepository, httpTrophyRepository } from './http/repositories.js';
 
-/** Único lugar donde se elige la implementación de datos. */
 export const exerciseRepository = isApiConfigured ? httpExerciseRepository : mockExerciseRepository;
 export const preferenceRepository = isApiConfigured ? httpPreferenceRepository : mockPreferenceRepository;
 export const trophyRepository = isApiConfigured ? httpTrophyRepository : mockTrophyRepository;

@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.FrameLayout
 import androidx.camera.view.PreviewView
 
-/** Vista previa de la cámara con el esqueleto superpuesto. */
 class PoseCameraView(context: Context) : FrameLayout(context) {
 
     val preview = PreviewView(context).apply {

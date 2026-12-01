@@ -1,4 +1,3 @@
-"""Ensambla los casos de uso con sus implementaciones SQL."""
 from fastapi import Depends
 from sqlalchemy.orm import Session
 

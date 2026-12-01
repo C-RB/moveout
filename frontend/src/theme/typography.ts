@@ -2,7 +2,6 @@ import type { CSSProperties } from '@lynx-js/types';
 
 import { colors } from './tokens.js';
 
-/** Únicos estilos de texto de la app; el color de cada uno se puede cambiar con `color`. */
 export const textVariants = {
   display: { fontSize: '56px', fontWeight: '700', color: colors.textPrimary },
   title: { fontSize: '24px', fontWeight: '700', color: colors.textPrimary },

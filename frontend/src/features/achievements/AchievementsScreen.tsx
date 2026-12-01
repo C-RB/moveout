@@ -1,3 +1,4 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { streakRepository, trophyRepository } from '../../api/services.js';
 import type { Trophy } from '../../api/types.js';
 import { Header } from '../../components/Header.js';
@@ -8,16 +9,21 @@ import type { TabId } from '../../components/TabBar.js';
 import { AppText } from '../../components/AppText.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { column, row } from '../../theme/layout.js';
-import { spacing } from '../../theme/tokens.js';
+import { sizes, spacing } from '../../theme/tokens.js';
 import { NextTrophyCard } from './NextTrophyCard.js';
 import { StreakCard } from './StreakCard.js';
 import { TrophyTile } from './TrophyTile.js';
+
+const section: CSSProperties = { ...column, gap: spacing.md };
+
+const carousel: CSSProperties = { width: '100%', height: sizes.trophyTile };
+
+const tiles: CSSProperties = { ...row, gap: spacing.sm };
 
 function progressRatio(trophy: Trophy): number {
   return trophy.progress ? trophy.progress.current / trophy.progress.target : 0;
 }
 
-/** El trofeo bloqueado y visible que está más cerca de conseguirse. */
 function findNextTrophy(trophies: Trophy[]): Trophy | undefined {
   return trophies
     .filter((trophy) => !trophy.unlocked && !trophy.secret)
@@ -27,13 +33,13 @@ function findNextTrophy(trophies: Trophy[]): Trophy | undefined {
 function Trophies({ trophies }: { trophies: Trophy[] }) {
   const next = findNextTrophy(trophies);
   return (
-    <view style={{ ...column, gap: spacing.md }}>
+    <view style={section}>
       {next && <AppText variant="label">PRÓXIMO TROFEO</AppText>}
       {next && <NextTrophyCard trophy={next} />}
       <AppText variant="label">TROFEOS</AppText>
       {trophies.length === 0 && <StatusMessage text="Todavía no hay trofeos disponibles." />}
-      <scroll-view scroll-orientation="horizontal" style={{ width: '100%', height: '104px' }}>
-        <view style={{ ...row, gap: spacing.sm }}>
+      <scroll-view scroll-orientation="horizontal" style={carousel}>
+        <view style={tiles}>
           {trophies.map((trophy) => (
             <TrophyTile key={trophy.id} trophy={trophy} />
           ))}

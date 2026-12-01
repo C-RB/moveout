@@ -1,3 +1,4 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { CountdownRing } from './CountdownRing.js';
 import { AppText } from '../../components/AppText.js';
 import { Button } from '../../components/Button.js';
@@ -6,6 +7,8 @@ import { useNavigation } from '../../navigation/Navigator.js';
 import { colors, spacing } from '../../theme/tokens.js';
 import { centered, fill } from '../../theme/layout.js';
 import { useCountdown } from './useCountdown.js';
+
+const content: CSSProperties = { ...centered, ...fill, gap: spacing.lg, padding: spacing.xl };
 
 const COUNTDOWN_SECONDS = 3;
 
@@ -16,7 +19,7 @@ export function CountdownScreen({ exerciseId }: { exerciseId: string }) {
 
   return (
     <Screen>
-      <view style={{ ...centered, ...fill, gap: spacing.lg, padding: spacing.xl }}>
+      <view style={content}>
         <AppText color={colors.accent}>Libera tensiones</AppText>
         <AppText variant="title" align="center">Preparando tu espacio…</AppText>
         <AppText variant="caption" align="center">

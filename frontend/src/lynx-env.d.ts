@@ -7,7 +7,7 @@ declare global {
 
 declare module '@lynx-js/types' {
   interface IntrinsicElements {
-    /** Elemento nativo definido en android/.../ui/CameraPreviewUI.kt. */
+    // Elemento nativo: CameraPreviewUI.kt.
     'camera-preview': import('@lynx-js/types').StandardProps;
   }
 }

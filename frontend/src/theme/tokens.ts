@@ -1,4 +1,4 @@
-/** Valores del sistema de diseño. Las medidas llevan unidad porque Lynx lo exige. */
+// Las medidas llevan unidad porque Lynx lo exige.
 export const colors = {
   background: '#0d0d14',
   surface: '#161722',
@@ -21,4 +21,12 @@ export const radius = { small: '6px', medium: '12px', large: '16px', pill: '999p
 
 export const spacing = { xs: '4px', sm: '8px', md: '12px', lg: '16px', xl: '24px' } as const;
 
-export const sizes = { control: '48px', chip: '36px', iconButton: '44px', stepperButton: '28px' } as const;
+export const borderWidth = { thin: '1px' } as const;
+
+export const sizes = {
+  control: '48px',
+  chip: '36px',
+  iconButton: '44px',
+  stepperButton: '28px',
+  trophyTile: '104px',
+} as const;

@@ -8,7 +8,6 @@ import androidx.lifecycle.LifecycleOwner
 import com.moveout.app.camera.CameraController
 import com.moveout.app.camera.CameraViewRegistry
 
-/** Ciclo de vida de una detección: cámara + MediaPipe + dibujo + aviso a JavaScript. */
 class PoseSession(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
@@ -46,7 +45,6 @@ class PoseSession(
         events.reset()
     }
 
-    /** Corre en el hilo de análisis. */
     private fun analyze(detector: PoseLandmarkerEngine, bitmap: Bitmap, timestampMs: Long) {
         val startedMs = SystemClock.uptimeMillis()
         val landmarks = detector.detect(bitmap, timestampMs)

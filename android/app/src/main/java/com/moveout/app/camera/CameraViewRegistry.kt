@@ -2,10 +2,7 @@ package com.moveout.app.camera
 
 import com.moveout.app.ui.PoseCameraView
 
-/**
- * Comunica la vista `<camera-preview>` con la cámara. La vista puede crearse antes o después
- * de iniciar la detección.
- */
+// La vista de la cámara puede crearse antes o después de iniciar la detección.
 object CameraViewRegistry {
     @Volatile
     var view: PoseCameraView? = null

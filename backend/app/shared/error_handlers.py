@@ -1,4 +1,3 @@
-"""Formato de error común de la API: {"error": {code, message, details, request_id}}."""
 import logging
 import uuid
 

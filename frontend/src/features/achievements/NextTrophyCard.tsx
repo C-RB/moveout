@@ -1,17 +1,21 @@
+import type { CSSProperties } from '@lynx-js/types';
 import type { Trophy } from '../../api/types.js';
 import { AppText } from '../../components/AppText.js';
+import { Badge } from '../../components/Badge.js';
 import { Card } from '../../components/Card.js';
 import { Icon } from '../../components/Icon.js';
 import { ProgressBar } from '../../components/ProgressBar.js';
 import { row, spaceBetween } from '../../theme/layout.js';
-import { colors, radius, spacing } from '../../theme/tokens.js';
+import { colors, spacing } from '../../theme/tokens.js';
 import { rarityLabel } from './rarity.js';
+
+const heading: CSSProperties = { ...row, gap: spacing.sm };
 
 export function NextTrophyCard({ trophy }: { trophy: Trophy }) {
   const { current, target } = trophy.progress ?? { current: 0, target: 1 };
   return (
     <Card>
-      <view style={{ ...row, gap: spacing.sm }}>
+      <view style={heading}>
         <Icon name="trophy" />
         <AppText variant="heading">{trophy.name}</AppText>
       </view>
@@ -19,9 +23,7 @@ export function NextTrophyCard({ trophy }: { trophy: Trophy }) {
       <ProgressBar value={current / target} />
       <view style={spaceBetween}>
         <AppText variant="caption" color={colors.textPrimary}>{current} / {target}</AppText>
-        <view style={{ paddingLeft: spacing.sm, paddingRight: spacing.sm, borderRadius: radius.small, borderWidth: '1px', borderColor: colors.accent }}>
-          <AppText variant="label" color={colors.accent}>{rarityLabel[trophy.rarity]}</AppText>
-        </view>
+        <Badge label={rarityLabel[trophy.rarity]} tone="outline" />
       </view>
     </Card>
   );

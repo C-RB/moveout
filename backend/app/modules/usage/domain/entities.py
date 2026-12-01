@@ -5,7 +5,6 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class CoverageEvent:
-    """Intervalo en que el teléfono sabe si pudo o no vigilar una aplicación."""
 
     event_id: uuid.UUID
     user_id: uuid.UUID

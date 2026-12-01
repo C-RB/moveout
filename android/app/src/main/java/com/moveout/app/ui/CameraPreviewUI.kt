@@ -6,7 +6,6 @@ import com.lynx.tasm.behavior.LynxContext
 import com.lynx.tasm.behavior.ui.LynxUI
 import com.moveout.app.camera.CameraViewRegistry
 
-/** Elemento `<camera-preview />` de Lynx: cámara frontal y esqueleto. El video no sale del teléfono. */
 class CameraPreviewUI(context: LynxContext) : LynxUI<PoseCameraView>(context) {
 
     override fun createView(context: Context): PoseCameraView =

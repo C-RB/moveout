@@ -1,32 +1,33 @@
+import type { CSSProperties } from '@lynx-js/types';
+
 import type { StreakSummary } from '../../api/types.js';
 import { AppText } from '../../components/AppText.js';
+import { Badge } from '../../components/Badge.js';
 import { Card } from '../../components/Card.js';
 import { Icon } from '../../components/Icon.js';
 import { centered, column, row, spaceBetween } from '../../theme/layout.js';
-import { colors, radius, spacing } from '../../theme/tokens.js';
+import { borderWidth, colors, radius, spacing } from '../../theme/tokens.js';
 
 const WEEK_DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const BOX_SIZE = '18px';
+const dayBox: CSSProperties = {
+  ...centered,
+  width: '18px',
+  height: '18px',
+  borderRadius: radius.small,
+  borderWidth: borderWidth.thin,
+};
 
-function ForgivenessBadge() {
-  return (
-    <view style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs, paddingLeft: spacing.sm, paddingRight: spacing.sm, borderRadius: radius.small, backgroundColor: colors.purpleBackground }}>
-      <AppText variant="label" color={colors.purple}>Perdón de un día</AppText>
-    </view>
-  );
-}
+const dayColumn: CSSProperties = { ...column, alignItems: 'center', gap: spacing.sm };
+
+const title: CSSProperties = { ...row, gap: spacing.sm };
 
 function DayCheck({ day, done }: { day: string; done: boolean }) {
   return (
-    <view style={{ ...column, alignItems: 'center', gap: spacing.sm }}>
+    <view style={dayColumn}>
       <AppText variant="caption" color={colors.textMuted}>{day}</AppText>
       <view
         style={{
-          ...centered,
-          width: BOX_SIZE,
-          height: BOX_SIZE,
-          borderRadius: radius.small,
-          borderWidth: '1px',
+          ...dayBox,
           borderColor: done ? colors.accent : colors.control,
           backgroundColor: done ? colors.accent : colors.surface,
         }}
@@ -41,11 +42,11 @@ export function StreakCard({ streak }: { streak: StreakSummary }) {
   return (
     <Card>
       <view style={spaceBetween}>
-        <view style={{ ...row, gap: spacing.sm }}>
+        <view style={title}>
           <Icon name="flame" size={18} />
           <AppText variant="bodyStrong">Racha activa: {streak.days} días</AppText>
         </view>
-        {streak.forgivenessAvailable && <ForgivenessBadge />}
+        {streak.forgivenessAvailable && <Badge label="Perdón de un día" tone="purple" />}
       </view>
       <AppText variant="caption" color={colors.textMuted}>
         {'Un día de descanso no reinicia tu racha.\nConstancia, no culpa.'}

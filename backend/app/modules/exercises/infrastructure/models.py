@@ -1,4 +1,3 @@
-"""Mapeo de las tablas que usa este módulo. El esquema lo define alembic/sql/."""
 import uuid
 from datetime import datetime
 
@@ -87,7 +86,7 @@ preference_context = Table(
     Column("contexto_id", primary_key=True, type_=PreferenceRow.usuario_id.type),
 )
 
-# Tablas de otro módulo: aquí solo se leen.
+# De otro módulo: solo lectura.
 context_table = Table(
     "contexto",
     Base.metadata,

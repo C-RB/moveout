@@ -1,6 +1,6 @@
 import type { PoseDetector, PoseFrame, PoseListener } from './PoseDetector.js';
 
-/** Simulador para Lynx Explorer, que no tiene el módulo nativo. */
+// Para Lynx Explorer, que no tiene el módulo nativo.
 export function createMockPoseDetector(): PoseDetector {
   let timer: ReturnType<typeof setInterval> | undefined;
   return {

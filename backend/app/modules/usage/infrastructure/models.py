@@ -1,4 +1,3 @@
-"""Mapeo de la tabla de cobertura. El esquema lo define alembic/sql/."""
 import uuid
 from datetime import datetime
 

@@ -1,4 +1,3 @@
-/** Forma de las respuestas de la API (snake_case) y su traducción a los modelos de la app. */
 import type {
   Difficulty,
   Exercise,

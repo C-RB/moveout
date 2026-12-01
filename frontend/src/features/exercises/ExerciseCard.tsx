@@ -1,3 +1,4 @@
+import type { CSSProperties } from '@lynx-js/types';
 import type { Exercise } from '../../api/types.js';
 import { AppText } from '../../components/AppText.js';
 import { Card } from '../../components/Card.js';
@@ -7,6 +8,10 @@ import { column, fill, spaceBetween } from '../../theme/layout.js';
 import { colors, spacing } from '../../theme/tokens.js';
 import { difficultyLabel, workLabel } from './labels.js';
 
+const content: CSSProperties = { ...spaceBetween, gap: spacing.md };
+
+const texts: CSSProperties = { ...column, ...fill, gap: spacing.xs };
+
 export function ExerciseCard({ exercise }: { exercise: Exercise }) {
   const { push } = useNavigation();
   const openDetail = () => push({ name: 'exerciseDetail', exerciseId: exercise.id });
@@ -14,8 +19,8 @@ export function ExerciseCard({ exercise }: { exercise: Exercise }) {
 
   return (
     <Card>
-      <view style={{ ...spaceBetween, gap: spacing.md }}>
-        <view bindtap={openDetail} style={{ ...column, ...fill, gap: spacing.xs }}>
+      <view style={content}>
+        <view bindtap={openDetail} style={texts}>
           <AppText variant="heading">{exercise.name}</AppText>
           <AppText variant="caption">
             {difficultyLabel[exercise.difficulty]} · {exercise.spaceRequired}

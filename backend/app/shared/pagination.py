@@ -1,4 +1,3 @@
-"""Paginación por cursor opaco sobre el par (nombre, id)."""
 import base64
 import binascii
 import json
