@@ -1,5 +1,5 @@
 /** Forma de las respuestas de la API (snake_case) y su traducción a los modelos de la app. */
-import type { Difficulty, Exercise, ExercisePreference } from '../types.js';
+import type { Difficulty, Exercise, ExercisePreference, Trophy, TrophyRarity } from '../types.js';
 
 export interface ExerciseDto {
   id: string;
@@ -85,4 +85,19 @@ export function toPreference(dto: PreferenceDto): ExercisePreference {
     excluded: dto.excluded,
     version: dto.version,
   };
+}
+
+export interface TrophyDto {
+  id: string;
+  name: string | null;
+  rarity: TrophyRarity;
+  secret: boolean;
+  condition: string | null;
+  progress: { current: number; target: number } | null;
+  unlocked: boolean;
+}
+
+export function toTrophy(dto: TrophyDto): Trophy {
+  const { id, name, rarity, secret, condition, progress, unlocked } = dto;
+  return { id, name, rarity, secret, condition, progress, unlocked };
 }

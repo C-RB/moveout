@@ -1,4 +1,9 @@
-import type { AchievementRepository, ExerciseRepository, PreferenceRepository } from '../api/repositories.js';
+import type {
+  ExerciseRepository,
+  PreferenceRepository,
+  StreakRepository,
+  TrophyRepository,
+} from '../api/repositories.js';
 import type { Exercise, ExercisePreference } from '../api/types.js';
 import { exercises, streak, trophies } from './data.js';
 
@@ -43,7 +48,10 @@ export const mockPreferenceRepository: PreferenceRepository = {
   },
 };
 
-export const mockAchievementRepository: AchievementRepository = {
-  streak: async () => streak,
-  trophies: async () => trophies,
+export const mockStreakRepository: StreakRepository = {
+  get: async () => streak,
+};
+
+export const mockTrophyRepository: TrophyRepository = {
+  list: async () => trophies,
 };

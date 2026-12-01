@@ -14,7 +14,10 @@ export interface PreferenceRepository {
   save(preference: ExercisePreference): Promise<ExercisePreference>;
 }
 
-export interface AchievementRepository {
-  streak(): Promise<StreakSummary>;
-  trophies(): Promise<Trophy[]>;
+export interface StreakRepository {
+  get(): Promise<StreakSummary>;
+}
+
+export interface TrophyRepository {
+  list(): Promise<Trophy[]>;
 }

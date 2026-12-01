@@ -1,4 +1,4 @@
-import { achievementRepository } from '../../api/services.js';
+import { streakRepository, trophyRepository } from '../../api/services.js';
 import type { Trophy } from '../../api/types.js';
 import { Header } from '../../components/Header.js';
 import { Body, Screen } from '../../components/Screen.js';
@@ -31,6 +31,7 @@ function Trophies({ trophies }: { trophies: Trophy[] }) {
       {next && <AppText variant="label">PRÓXIMO TROFEO</AppText>}
       {next && <NextTrophyCard trophy={next} />}
       <AppText variant="label">TROFEOS</AppText>
+      {trophies.length === 0 && <StatusMessage text="Todavía no hay trofeos disponibles." />}
       <scroll-view scroll-orientation="horizontal" style={{ width: '100%', height: '104px' }}>
         <view style={{ ...row, gap: spacing.sm }}>
           {trophies.map((trophy) => (
@@ -44,8 +45,8 @@ function Trophies({ trophies }: { trophies: Trophy[] }) {
 
 export function AchievementsScreen({ onSelectTab }: { onSelectTab: (tab: TabId) => void }) {
   const state = useAsync(async () => ({
-    streak: await achievementRepository.streak(),
-    trophies: await achievementRepository.trophies(),
+    streak: await streakRepository.get(),
+    trophies: await trophyRepository.list(),
   }));
 
   return (

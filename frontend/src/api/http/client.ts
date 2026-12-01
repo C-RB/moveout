@@ -38,6 +38,27 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return payload as T;
 }
 
+const PAGE_SIZE = 100;
+
+interface PageDto<T> {
+  data: T[];
+  pagination: { next_cursor: string | null };
+}
+
+/** Recorre todas las páginas de una lista. `path` puede traer ya sus filtros. */
+export async function fetchAllPages<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  const separator = path.includes('?') ? '&' : '?';
+  let cursor: string | null = null;
+  do {
+    const next: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const page: PageDto<T> = await apiRequest(`${path}${separator}limit=${PAGE_SIZE}${next}`);
+    items.push(...page.data);
+    cursor = page.pagination.next_cursor;
+  } while (cursor);
+  return items;
+}
+
 function withTimeout<T>(request: Promise<T>): Promise<T> {
   const timeout = new Promise<never>((_, reject) => {
     setTimeout(() => reject(new ApiRequestError(0, 'TIMEOUT', 'Sin respuesta del servidor')), TIMEOUT_MS);
