@@ -19,6 +19,18 @@ export interface Exercise {
   spaceRequired: string;
 }
 
+/** Rangos que la API admite al personalizar un ejercicio. */
+export interface ExerciseLimits {
+  minSets: number;
+  maxSets: number;
+  /** Null en los ejercicios por repeticiones. */
+  minActiveSeconds: number | null;
+  maxActiveSeconds: number | null;
+  maxRestSeconds: number;
+}
+
+export type ExerciseDetail = Exercise & { limits: ExerciseLimits };
+
 export interface ExercisePreference {
   exerciseId: string;
   sets: number;

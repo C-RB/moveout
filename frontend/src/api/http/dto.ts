@@ -1,5 +1,12 @@
 /** Forma de las respuestas de la API (snake_case) y su traducción a los modelos de la app. */
-import type { Difficulty, Exercise, ExercisePreference, Trophy, TrophyRarity } from '../types.js';
+import type {
+  Difficulty,
+  Exercise,
+  ExerciseDetail,
+  ExercisePreference,
+  Trophy,
+  TrophyRarity,
+} from '../types.js';
 
 export interface ExerciseDto {
   id: string;
@@ -23,13 +30,30 @@ export interface EffectiveConfigurationDto {
   rest_seconds: number;
 }
 
-export interface PreferenceDto {
-  exercise_id: string;
+export interface ConstraintsDto {
+  min_sets: number;
+  max_sets: number;
+  min_active_seconds: number | null;
+  max_active_seconds: number | null;
+  max_rest_seconds: number;
+}
+
+export interface ExerciseDetailDto {
+  exercise: ExerciseDto;
+  effective_configuration: EffectiveConfigurationDto;
+  constraints: ConstraintsDto;
+}
+
+export interface PreferenceBodyDto {
   sets: number;
   active_seconds: number | null;
   rest_seconds: number;
   allowed_context_ids: string[];
   excluded: boolean;
+}
+
+export interface PreferenceDto extends PreferenceBodyDto {
+  exercise_id: string;
   version: number;
 }
 
@@ -65,13 +89,30 @@ export function toExercise(dto: ExerciseDto): Exercise {
   };
 }
 
-export function applyConfiguration(exercise: Exercise, dto: EffectiveConfigurationDto): Exercise {
+export function toExerciseDetail({ exercise, effective_configuration, constraints }: ExerciseDetailDto): ExerciseDetail {
   return {
-    ...exercise,
-    sets: dto.sets,
-    repsPerSet: dto.repetitions,
-    activeSeconds: dto.active_seconds,
-    restSeconds: dto.rest_seconds,
+    ...toExercise(exercise),
+    sets: effective_configuration.sets,
+    repsPerSet: effective_configuration.repetitions,
+    activeSeconds: effective_configuration.active_seconds,
+    restSeconds: effective_configuration.rest_seconds,
+    limits: {
+      minSets: constraints.min_sets,
+      maxSets: constraints.max_sets,
+      minActiveSeconds: constraints.min_active_seconds,
+      maxActiveSeconds: constraints.max_active_seconds,
+      maxRestSeconds: constraints.max_rest_seconds,
+    },
+  };
+}
+
+export function toPreferenceBody(preference: ExercisePreference): PreferenceBodyDto {
+  return {
+    sets: preference.sets,
+    active_seconds: preference.activeSeconds,
+    rest_seconds: preference.restSeconds,
+    allowed_context_ids: preference.allowedContextIds,
+    excluded: preference.excluded,
   };
 }
 

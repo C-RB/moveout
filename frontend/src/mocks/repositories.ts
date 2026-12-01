@@ -4,7 +4,7 @@ import type {
   StreakRepository,
   TrophyRepository,
 } from '../api/repositories.js';
-import type { Exercise, ExercisePreference } from '../api/types.js';
+import type { Exercise, ExerciseLimits, ExercisePreference } from '../api/types.js';
 import { exercises, streak, trophies } from './data.js';
 
 const preferences = new Map<string, ExercisePreference>();
@@ -29,13 +29,25 @@ function findExercise(id: string): Exercise {
   return exercise;
 }
 
+// Mismos rangos que aplica la API.
+function limitsOf(exercise: Exercise): ExerciseLimits {
+  const isTimed = exercise.activeSeconds !== null;
+  return {
+    minSets: 1,
+    maxSets: 10,
+    minActiveSeconds: isTimed ? 5 : null,
+    maxActiveSeconds: isTimed ? 300 : null,
+    maxRestSeconds: 300,
+  };
+}
+
 export const mockExerciseRepository: ExerciseRepository = {
   list: async () => exercises.filter((exercise) => !preferenceOf(exercise).excluded),
   listExcluded: async () => exercises.filter((exercise) => preferenceOf(exercise).excluded),
   get: async (id) => {
     const exercise = findExercise(id);
     const { sets, activeSeconds, restSeconds } = preferenceOf(exercise);
-    return { ...exercise, sets, activeSeconds, restSeconds };
+    return { ...exercise, sets, activeSeconds, restSeconds, limits: limitsOf(exercise) };
   },
 };
 

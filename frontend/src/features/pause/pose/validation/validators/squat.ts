@@ -1,11 +1,12 @@
 import { calculateAngle, distanceY } from '../geometry.js';
 import {
-  LEFT_ANKLE, LEFT_HIP, LEFT_KNEE, LEFT_SHOULDER, MIN_VISIBILITY,
+  LEFT_ANKLE, LEFT_HIP, LEFT_KNEE, LEFT_SHOULDER,
   RIGHT_ANKLE, RIGHT_HIP, RIGHT_KNEE, RIGHT_SHOULDER,
 } from '../landmarkIndices.js';
 import type {
   ExerciseValidator, Landmark, ValidatorFn, ValidatorPhase, ValidatorResult, ValidatorState,
 } from '../types.js';
+import { areVisible } from '../visibility.js';
 
 const LEFT_SIDE = [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE, LEFT_ANKLE];
 const RIGHT_SIDE = [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE];
@@ -27,9 +28,8 @@ const LEVEL_TARGETS: Record<number, LevelTarget> = {
 type VisibleSide = 'left' | 'right' | 'both' | 'none';
 
 function getVisibleSide(landmarks: Landmark[]): VisibleSide {
-  const isVisible = (index: number) => (landmarks[index]?.visibility ?? 0) >= MIN_VISIBILITY;
-  const left = LEFT_SIDE.every(isVisible);
-  const right = RIGHT_SIDE.every(isVisible);
+  const left = areVisible(landmarks, LEFT_SIDE);
+  const right = areVisible(landmarks, RIGHT_SIDE);
 
   if (left && right) return 'both';
   if (left) return 'left';

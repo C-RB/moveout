@@ -12,6 +12,8 @@ export interface RoutineProgress {
   restRemaining: number;
   isFinished: boolean;
   addRep: () => void;
+  /** Cierra la serie actual: la usan los ejercicios por tiempo. */
+  completeSet: () => void;
   skipRest: () => void;
 }
 
@@ -30,12 +32,8 @@ export function useRoutineProgress(exercise: Exercise | null, isPaused = false):
     return () => clearTimeout(timer);
   }, [restRemaining, isPaused]);
 
-  const addRep = () => {
-    if (isPaused || isFinished || restRemaining > 0) return;
-    const nextReps = reps + 1;
-    if (nextReps < repsPerSet) {
-      setReps(nextReps);
-    } else if (currentSet < totalSets) {
+  const completeSet = () => {
+    if (currentSet < totalSets) {
       setCurrentSet(currentSet + 1);
       setReps(0);
       setRestRemaining(exercise?.restSeconds ?? 0);
@@ -45,7 +43,13 @@ export function useRoutineProgress(exercise: Exercise | null, isPaused = false):
     }
   };
 
+  const addRep = () => {
+    if (isPaused || isFinished || restRemaining > 0) return;
+    if (reps + 1 < repsPerSet) setReps(reps + 1);
+    else completeSet();
+  };
+
   const skipRest = () => setRestRemaining(0);
 
-  return { currentSet, reps, repsPerSet, restRemaining, isFinished, addRep, skipRest };
+  return { currentSet, reps, repsPerSet, restRemaining, isFinished, addRep, completeSet, skipRest };
 }

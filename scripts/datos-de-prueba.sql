@@ -18,13 +18,21 @@ VALUES
    'Dos metros libres', 'PRUEBA - sin fuente')
 ON CONFLICT (ejercicio_id) DO NOTHING;
 
+-- Por tiempo: lleva segundos activos en lugar de repeticiones.
+INSERT INTO ejercicio (ejercicio_id, nombre, categoria, dificultad, requiere_camara, series, segundos_activos,
+                       segundos_descanso, espacio_requerido, referencia_fuente)
+VALUES ('00000000-0000-4000-8000-000000000004', 'Rotación de cuello y hombros', 'ESTIRAMIENTO', 1, false, 3, 30, 30,
+        'Se puede hacer sentado', 'PRUEBA - sin fuente')
+ON CONFLICT (ejercicio_id) DO NOTHING;
+
 UPDATE ejercicio SET ejercicio_alternativo_id = '00000000-0000-4000-8000-000000000001'
 WHERE ejercicio_id = '00000000-0000-4000-8000-000000000003';
 
 INSERT INTO ejercicio_tipo_pausa (ejercicio_id, tipo_pausa) VALUES
   ('00000000-0000-4000-8000-000000000001', 'ESTIRAMIENTO_RAPIDO'),
   ('00000000-0000-4000-8000-000000000002', 'ESTIRAMIENTO_RAPIDO'),
-  ('00000000-0000-4000-8000-000000000003', 'EJERCICIOS_CORTOS')
+  ('00000000-0000-4000-8000-000000000003', 'EJERCICIOS_CORTOS'),
+  ('00000000-0000-4000-8000-000000000004', 'ESTIRAMIENTO_RAPIDO')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO ejercicio_paso (ejercicio_id, orden, texto) VALUES
@@ -36,13 +44,17 @@ INSERT INTO ejercicio_paso (ejercicio_id, orden, texto) VALUES
   ('00000000-0000-4000-8000-000000000002', 3, 'Bájalos lentamente.'),
   ('00000000-0000-4000-8000-000000000003', 1, 'Separa los pies a la anchura de tus hombros.'),
   ('00000000-0000-4000-8000-000000000003', 2, 'Flexiona rodillas y cadera.'),
-  ('00000000-0000-4000-8000-000000000003', 3, 'Sube empujando con los talones.')
+  ('00000000-0000-4000-8000-000000000003', 3, 'Sube empujando con los talones.'),
+  ('00000000-0000-4000-8000-000000000004', 1, 'Siéntate con la espalda recta.'),
+  ('00000000-0000-4000-8000-000000000004', 2, 'Gira los hombros hacia atrás lentamente.'),
+  ('00000000-0000-4000-8000-000000000004', 3, 'Inclina la cabeza a cada lado sin forzar.')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO ejercicio_precaucion (ejercicio_id, orden, texto) VALUES
   ('00000000-0000-4000-8000-000000000001', 1, 'Muévete sin brusquedad.'),
   ('00000000-0000-4000-8000-000000000002', 1, 'No subas por sobre los hombros si molesta.'),
-  ('00000000-0000-4000-8000-000000000003', 1, 'Mantén la espalda recta y las rodillas sin irse hacia adentro.')
+  ('00000000-0000-4000-8000-000000000003', 1, 'Mantén la espalda recta y las rodillas sin irse hacia adentro.'),
+  ('00000000-0000-4000-8000-000000000004', 1, 'Haz movimientos suaves, sin rebotes.')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO ejercicio_senal_detencion (ejercicio_id, orden, texto)
