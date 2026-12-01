@@ -61,4 +61,18 @@ ON CONFLICT DO NOTHING;
 
 UPDATE ejercicio SET publicado = true WHERE referencia_fuente = 'PRUEBA - sin fuente';
 
+INSERT INTO definicion_trofeo (trofeo_id, nombre, rareza, secreto, condicion, meta) VALUES
+  ('00000000-0000-4000-8000-000000000101', 'Racha Legendaria', 'EPICO', false, 'Mantén tus hábitos durante 30 días.', 30),
+  ('00000000-0000-4000-8000-000000000102', 'Noche tranquila', 'RARO', false, 'Pasa una noche sin superar tu límite.', 1),
+  ('00000000-0000-4000-8000-000000000103', 'Primer paso', 'COMUN', false, 'Completa tu primera pausa.', 1),
+  ('00000000-0000-4000-8000-000000000104', 'Madrugador', 'SECRETO', true, 'Haz una pausa antes de las 7.', 1)
+ON CONFLICT (trofeo_id) DO NOTHING;
+
+-- Avance de ejemplo: ningún proceso calcula todavía los trofeos.
+INSERT INTO trofeo_usuario (usuario_id, trofeo_id, avance_actual, fecha_desbloqueo) VALUES
+  ('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-8000-000000000101', 15, NULL),
+  ('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-8000-000000000102', 1, now()),
+  ('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-8000-000000000103', 1, now())
+ON CONFLICT DO NOTHING;
+
 COMMIT;

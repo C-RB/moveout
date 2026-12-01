@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 from app.modules.exercises.application.catalog_service import CatalogItem, ExerciseDetail
 from app.modules.exercises.domain import rules
 from app.modules.exercises.domain.entities import Exercise, Preference, PreferenceValues
+from app.shared.schemas import PaginationOut
 
 
 class SafetyOut(BaseModel):
@@ -63,11 +64,6 @@ class ExerciseOut(BaseModel):
             ),
             estimated_duration_seconds=configuration.estimated_duration_seconds,
         )
-
-
-class PaginationOut(BaseModel):
-    next_cursor: str | None
-    has_more: bool
 
 
 class ExerciseListOut(BaseModel):
