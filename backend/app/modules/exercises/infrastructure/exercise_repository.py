@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.exercises.domain.entities import Configuration, Exercise
 from app.modules.exercises.domain.repositories import CatalogFilter
-from app.modules.exercises.infrastructure.models import ExerciseRow, PreferenceRow
+from app.modules.exercises.infrastructure.models import ExercisePauseTypeRow, ExerciseRow, PreferenceRow
 
 
 def _to_entity(row: ExerciseRow) -> Exercise:
@@ -55,6 +55,8 @@ class SqlExerciseRepository:
             query = query.where(ExerciseRow.requiere_camara == criteria.requires_camera)
         if criteria.categories is not None:
             query = query.where(ExerciseRow.categoria.in_(criteria.categories))
+        if criteria.pause_type is not None:
+            query = query.where(ExerciseRow.tipos_pausa.any(ExercisePauseTypeRow.tipo_pausa == criteria.pause_type))
         if after is not None:
             query = query.where(tuple_(ExerciseRow.nombre, ExerciseRow.ejercicio_id) > after)
 

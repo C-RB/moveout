@@ -12,6 +12,7 @@ class CatalogFilter:
     difficulty: int | None = None
     requires_camera: bool | None = None
     categories: set[str] | None = None
+    pause_type: str | None = None
 
 
 class ExerciseRepository(Protocol):
