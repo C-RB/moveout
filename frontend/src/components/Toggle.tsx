@@ -1,0 +1,26 @@
+import { column } from '../theme/layout.js';
+import { colors, radius } from '../theme/tokens.js';
+
+interface ToggleProps {
+  value: boolean;
+  onChange: (value: boolean) => void;
+}
+
+export function Toggle({ value, onChange }: ToggleProps) {
+  return (
+    <view
+      bindtap={() => onChange(!value)}
+      style={{
+        ...column,
+        width: '48px',
+        height: '28px',
+        padding: '3px',
+        borderRadius: radius.pill,
+        backgroundColor: value ? colors.accent : colors.border,
+        alignItems: value ? 'flex-end' : 'flex-start',
+      }}
+    >
+      <view style={{ width: '22px', height: '22px', borderRadius: radius.pill, backgroundColor: colors.textPrimary }} />
+    </view>
+  );
+}

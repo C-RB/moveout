@@ -1,0 +1,50 @@
+import { useExercise } from './useExercise.js';
+import { AppText } from '../../components/AppText.js';
+import { Button } from '../../components/Button.js';
+import { Callout } from '../../components/Callout.js';
+import { Card } from '../../components/Card.js';
+import { Header } from '../../components/Header.js';
+import { Body, Footer, Screen } from '../../components/Screen.js';
+import { StatusMessage } from '../../components/StatusMessage.js';
+import { useNavigation } from '../../navigation/Navigator.js';
+import { colors } from '../../theme/tokens.js';
+
+export function ExerciseDetailScreen({ exerciseId }: { exerciseId: string }) {
+  const { back, push } = useNavigation();
+  const state = useExercise(exerciseId);
+
+  if (state.status !== 'ready') {
+    return (
+      <Screen>
+        <Header title="Detalle de ejercicio" onBack={back} />
+        <StatusMessage text={state.status === 'error' ? state.message : 'Cargando…'} />
+      </Screen>
+    );
+  }
+
+  const exercise = state.data;
+  return (
+    <Screen>
+      <Header title="Detalle de ejercicio" onBack={back} />
+      <Body>
+        <AppText variant="title">{exercise.name}</AppText>
+        <Card>
+          <AppText variant="heading">Pasos clave</AppText>
+          {exercise.steps.map((step, index) => (
+            <AppText key={step} variant="caption" color={colors.textMuted}>
+              {index + 1}. {step}
+            </AppText>
+          ))}
+        </Card>
+        {exercise.precautions.map((precaution) => (
+          <Callout key={precaution} tone="warning" title="Seguridad" text={precaution} />
+        ))}
+        <Callout tone="warning" title="Detente si sientes" text={exercise.stopSignals.join(', ')} />
+        <Callout title="Espacio necesario" text={exercise.spaceRequired} />
+      </Body>
+      <Footer>
+        <Button label="Comenzar pausa" onTap={() => push({ name: 'pauseManual', exerciseId })} />
+      </Footer>
+    </Screen>
+  );
+}
