@@ -1,9 +1,3 @@
-import { InfoTag } from './InfoTag.js';
-import { useEffect, useState } from '@lynx-js/react';
-
-import { exerciseRepository, preferenceRepository } from '../../api/services.js';
-import type { ExercisePreference } from '../../api/types.js';
-import { useAsync } from '../../hooks/useAsync.js';
 import { AppText } from '../../components/AppText.js';
 import { Stepper } from '../../components/Stepper.js';
 import { Button } from '../../components/Button.js';
@@ -19,7 +13,9 @@ import type { TabId } from '../../components/TabBar.js';
 import { useNavigation } from '../../navigation/Navigator.js';
 import { spacing } from '../../theme/tokens.js';
 import { column, fill, row, spaceBetween } from '../../theme/layout.js';
+import { InfoTag } from './InfoTag.js';
 import { difficultyLabel } from './labels.js';
+import { useExerciseConfig } from './useExerciseConfig.js';
 
 interface ExerciseConfigScreenProps {
   exerciseId: string;
@@ -29,19 +25,7 @@ interface ExerciseConfigScreenProps {
 /** Configuración personal del ejercicio: series, tiempos, contextos y exclusión. */
 export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfigScreenProps) {
   const { back } = useNavigation();
-  const state = useAsync(
-    async () => ({
-      exercise: await exerciseRepository.get(exerciseId),
-      preference: await preferenceRepository.get(exerciseId),
-    }),
-    [exerciseId],
-  );
-  const [draft, setDraft] = useState<ExercisePreference | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
-
-  useEffect(() => {
-    if (state.status === 'ready') setDraft(state.data.preference);
-  }, [state.status]);
+  const { state, draft, saveFailed, updateDraft, saveDraft } = useExerciseConfig(exerciseId);
 
   if (state.status !== 'ready' || !draft) {
     return (
@@ -53,14 +37,9 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
   }
 
   const { exercise } = state.data;
-  const update = (changes: Partial<ExercisePreference>) => setDraft({ ...draft, ...changes });
-  const save = async () => {
-    try {
-      await preferenceRepository.save(draft);
-      back();
-    } catch {
-      setSaveFailed(true);
-    }
+  const { limits } = exercise;
+  const saveAndClose = async () => {
+    if (await saveDraft()) back();
   };
 
   return (
@@ -75,15 +54,21 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
         </view>
 
         <SectionTitle>Ajustes</SectionTitle>
-        <Stepper label="Cantidad de series" value={draft.sets} max={10} onChange={(sets) => update({ sets })} />
+        <Stepper
+          label="Cantidad de series"
+          value={draft.sets}
+          min={limits.minSets}
+          max={limits.maxSets}
+          onChange={(sets) => updateDraft({ sets })}
+        />
         {draft.activeSeconds !== null && (
           <Stepper
             label="Tiempo de ejecución (segundos)"
             value={draft.activeSeconds}
             step={5}
-            min={5}
-            max={300}
-            onChange={(activeSeconds) => update({ activeSeconds })}
+            min={limits.minActiveSeconds ?? undefined}
+            max={limits.maxActiveSeconds ?? undefined}
+            onChange={(activeSeconds) => updateDraft({ activeSeconds })}
           />
         )}
         <Stepper
@@ -91,8 +76,8 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
           value={draft.restSeconds}
           step={5}
           min={0}
-          max={300}
-          onChange={(restSeconds) => update({ restSeconds })}
+          max={limits.maxRestSeconds}
+          onChange={(restSeconds) => updateDraft({ restSeconds })}
         />
 
         <SectionTitle>Contextos permitidos</SectionTitle>
@@ -104,7 +89,7 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
               <AppText>Excluir este ejercicio</AppText>
               <AppText variant="caption">No se mostrará en pausas aleatorias</AppText>
             </view>
-            <Toggle value={draft.excluded} onChange={(excluded) => update({ excluded })} />
+            <Toggle value={draft.excluded} onChange={(excluded) => updateDraft({ excluded })} />
           </view>
         </Card>
         {saveFailed && (
@@ -112,7 +97,7 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
         )}
       </Body>
       <Footer>
-        <Button label="Guardar cambios" onTap={save} />
+        <Button label="Guardar cambios" onTap={saveAndClose} />
       </Footer>
       <TabBar active="pauses" onSelect={onSelectTab} />
     </Screen>

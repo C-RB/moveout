@@ -1,12 +1,12 @@
-import { LEFT_SHOULDER, LEFT_WRIST, MIN_VISIBILITY, NOSE, RIGHT_SHOULDER, RIGHT_WRIST } from '../landmarkIndices.js';
+import { LEFT_SHOULDER, LEFT_WRIST, NOSE, RIGHT_SHOULDER, RIGHT_WRIST } from '../landmarkIndices.js';
 import type { ExerciseValidator, Landmark, ValidatorResult, ValidatorState } from '../types.js';
+import { areVisible } from '../visibility.js';
 
 const KEY_INDICES = [NOSE, LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_WRIST, RIGHT_WRIST];
 
 /** Una repetición es subir las manos sobre la cabeza y bajarlas. En MediaPipe `y` crece hacia abajo. */
 function validate(landmarks: Landmark[], state: ValidatorState): ValidatorResult {
-  const allVisible = KEY_INDICES.every((index) => (landmarks[index]?.visibility ?? 0) >= MIN_VISIBILITY);
-  if (!allVisible) {
+  if (!areVisible(landmarks, KEY_INDICES)) {
     return { ok: false, feedback: 'Muestra tu cabeza, hombros y manos', repCompleted: false, phase: state.phase };
   }
 

@@ -3,18 +3,13 @@ import { Card } from '../../components/Card.js';
 import { ProgressBar } from '../../components/ProgressBar.js';
 import { column, fill, row, surface } from '../../theme/layout.js';
 import { colors, spacing } from '../../theme/tokens.js';
+import { formatClock } from './formatClock.js';
 import type { RoutineProgress } from './useRoutineProgress.js';
 
 interface SessionPanelProps {
   progress: RoutineProgress;
   totalSets: number;
   secondsPerRep: number;
-}
-
-function formatClock(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function Metric({ label, value, highlight }: { label: string; value: string; highlight: boolean }) {

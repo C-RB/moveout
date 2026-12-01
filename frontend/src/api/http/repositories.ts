@@ -1,8 +1,8 @@
 import type { ExerciseRepository, PreferenceRepository, TrophyRepository } from '../repositories.js';
 import type { Exercise } from '../types.js';
 import { apiRequest, fetchAllPages } from './client.js';
-import { applyConfiguration, toExercise, toPreference, toTrophy } from './dto.js';
-import type { EffectiveConfigurationDto, ExerciseDto, PreferenceDto, TrophyDto } from './dto.js';
+import { toExercise, toExerciseDetail, toPreference, toPreferenceBody, toTrophy } from './dto.js';
+import type { ExerciseDetailDto, ExerciseDto, PreferenceDto, TrophyDto } from './dto.js';
 
 async function listExercises(filter = ''): Promise<Exercise[]> {
   const exercises = await fetchAllPages<ExerciseDto>(`/exercises${filter}`);
@@ -13,10 +13,8 @@ export const httpExerciseRepository: ExerciseRepository = {
   list: () => listExercises(),
   listExcluded: () => listExercises('?excluded=true'),
   async get(id) {
-    const { data } = await apiRequest<{
-      data: { exercise: ExerciseDto; effective_configuration: EffectiveConfigurationDto };
-    }>(`/exercises/${id}`);
-    return applyConfiguration(toExercise(data.exercise), data.effective_configuration);
+    const { data } = await apiRequest<{ data: ExerciseDetailDto }>(`/exercises/${id}`);
+    return toExerciseDetail(data);
   },
 };
 
@@ -29,13 +27,7 @@ export const httpPreferenceRepository: PreferenceRepository = {
     const { data } = await apiRequest<{ data: PreferenceDto }>(`/me/exercise-preferences/${preference.exerciseId}`, {
       method: 'PUT',
       headers: { 'If-Match': `"${preference.version}"` },
-      body: {
-        sets: preference.sets,
-        active_seconds: preference.activeSeconds,
-        rest_seconds: preference.restSeconds,
-        allowed_context_ids: preference.allowedContextIds,
-        excluded: preference.excluded,
-      },
+      body: toPreferenceBody(preference),
     });
     return toPreference(data);
   },

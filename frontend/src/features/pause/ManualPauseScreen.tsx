@@ -13,14 +13,9 @@ import { useNavigation } from '../../navigation/Navigator.js';
 import { colors } from '../../theme/tokens.js';
 import { spaceBetween } from '../../theme/layout.js';
 import { estimateDurationSeconds } from './estimateDuration.js';
+import { formatClock } from './formatClock.js';
 import { RestCard } from './RestCard.js';
 import { useRoutineProgress } from './useRoutineProgress.js';
-
-function formatTime(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
 
 export function ManualPauseScreen({ exerciseId }: { exerciseId: string }) {
   const { reset } = useNavigation();
@@ -41,7 +36,7 @@ export function ManualPauseScreen({ exerciseId }: { exerciseId: string }) {
         <ScreenIntro eyebrow="Pausa Manual (Sin Cámara)" title={`Rutina de ${exercise.name}`} />
         <Card style={{ alignItems: 'center' }}>
           <AppText variant="caption" color={colors.accent}>Tiempo Estimado</AppText>
-          <AppText variant="display">{formatTime(estimatedSeconds)}</AppText>
+          <AppText variant="display">{formatClock(estimatedSeconds)}</AppText>
           <AppText variant="caption">Realiza las repeticiones a tu propio ritmo</AppText>
         </Card>
         <view style={spaceBetween}>

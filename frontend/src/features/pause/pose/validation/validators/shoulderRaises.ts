@@ -1,11 +1,11 @@
 import { calculateAngle } from '../geometry.js';
 import {
-  LEFT_ELBOW, LEFT_HIP, LEFT_SHOULDER, LEFT_WRIST, MIN_VISIBILITY,
-  RIGHT_ELBOW, RIGHT_HIP, RIGHT_SHOULDER, RIGHT_WRIST,
+  LEFT_ELBOW, LEFT_HIP, LEFT_SHOULDER, LEFT_WRIST, RIGHT_ELBOW, RIGHT_HIP, RIGHT_SHOULDER, RIGHT_WRIST,
 } from '../landmarkIndices.js';
 import type {
   ExerciseValidator, Landmark, ValidatorPhase, ValidatorResult, ValidatorState,
 } from '../types.js';
+import { areVisible } from '../visibility.js';
 
 const KEY_INDICES = [
   LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_ELBOW, RIGHT_ELBOW,
@@ -40,8 +40,7 @@ const PHASE_MESSAGES: Record<ValidatorPhase, string> = {
 };
 
 function validate(landmarks: Landmark[], state: ValidatorState): ValidatorResult {
-  const allVisible = KEY_INDICES.every((index) => (landmarks[index]?.visibility ?? 0) >= MIN_VISIBILITY);
-  if (!allVisible) {
+  if (!areVisible(landmarks, KEY_INDICES)) {
     return { ok: false, feedback: 'Aléjate: deben verse tus manos y tu cintura', repCompleted: false, phase: state.phase };
   }
 

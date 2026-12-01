@@ -13,7 +13,7 @@ import { NextTrophyCard } from './NextTrophyCard.js';
 import { StreakCard } from './StreakCard.js';
 import { TrophyTile } from './TrophyTile.js';
 
-function advance(trophy: Trophy): number {
+function progressRatio(trophy: Trophy): number {
   return trophy.progress ? trophy.progress.current / trophy.progress.target : 0;
 }
 
@@ -21,7 +21,7 @@ function advance(trophy: Trophy): number {
 function findNextTrophy(trophies: Trophy[]): Trophy | undefined {
   return trophies
     .filter((trophy) => !trophy.unlocked && !trophy.secret)
-    .sort((a, b) => advance(b) - advance(a))[0];
+    .sort((a, b) => progressRatio(b) - progressRatio(a))[0];
 }
 
 function Trophies({ trophies }: { trophies: Trophy[] }) {
