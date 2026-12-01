@@ -1,3 +1,4 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { Icon } from '../../components/Icon.js';
 import { AppText } from '../../components/AppText.js';
 import { Button } from '../../components/Button.js';
@@ -6,12 +7,22 @@ import { useNavigation } from '../../navigation/Navigator.js';
 import { colors, radius, spacing } from '../../theme/tokens.js';
 import { centered, fill } from '../../theme/layout.js';
 
+const content: CSSProperties = { ...centered, ...fill, gap: spacing.md, padding: spacing.xl };
+
+const checkCircle: CSSProperties = {
+  ...centered,
+  width: '80px',
+  height: '80px',
+  borderRadius: radius.pill,
+  backgroundColor: colors.accent,
+};
+
 export function CompletedScreen() {
   const { reset } = useNavigation();
   return (
     <Screen>
-      <view style={{ ...centered, ...fill, gap: spacing.md, padding: spacing.xl }}>
-        <view style={{ ...centered, width: '80px', height: '80px', borderRadius: radius.pill, backgroundColor: colors.accent }}>
+      <view style={content}>
+        <view style={checkCircle}>
           <Icon name="checkDark" size={36} />
         </view>
         <AppText color={colors.accent}>¡Rutina Completada!</AppText>

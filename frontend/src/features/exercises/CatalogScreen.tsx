@@ -20,6 +20,8 @@ import { difficultyLabel } from './labels.js';
 
 const DIFFICULTIES: Difficulty[] = ['LOW', 'MEDIUM', 'HIGH'];
 
+const difficultyBar: CSSProperties = { ...row, gap: spacing.sm };
+
 const filterBar: CSSProperties = {
   ...row,
   flexWrap: 'wrap',
@@ -47,7 +49,7 @@ export function CatalogScreen({ onSelectTab }: { onSelectTab: (tab: TabId) => vo
       </view>
       <Body>
         {filter === 'DIFFICULTY' && (
-          <view style={{ ...row, gap: spacing.sm }}>
+          <view style={difficultyBar}>
             {DIFFICULTIES.map((level) => (
               <Chip
                 key={level}

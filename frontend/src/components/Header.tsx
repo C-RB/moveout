@@ -1,9 +1,14 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { column, fill, row } from '../theme/layout.js';
 import { colors, spacing } from '../theme/tokens.js';
 import { AppText } from './AppText.js';
 import { Icon } from './Icon.js';
 import { IconButton } from './IconButton.js';
 import type { IconName } from './icons.js';
+
+const header: CSSProperties = { ...row, gap: spacing.md, padding: spacing.lg };
+
+const titles: CSSProperties = { ...column, ...fill, gap: spacing.xs };
 
 interface HeaderProps {
   title: string;
@@ -14,9 +19,9 @@ interface HeaderProps {
 
 export function Header({ title, subtitle, onBack, trailingIcon }: HeaderProps) {
   return (
-    <view style={{ ...row, gap: spacing.md, padding: spacing.lg }}>
+    <view style={header}>
       {onBack && <IconButton icon="back" background={colors.surface} onTap={onBack} />}
-      <view style={{ ...column, ...fill, gap: spacing.xs }}>
+      <view style={titles}>
         <AppText variant="title">{title}</AppText>
         {subtitle && <AppText variant="caption">{subtitle}</AppText>}
       </view>

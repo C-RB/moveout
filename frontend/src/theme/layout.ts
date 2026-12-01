@@ -1,6 +1,6 @@
 import type { CSSProperties } from '@lynx-js/types';
 
-import { colors, radius } from './tokens.js';
+import { borderWidth, colors, radius } from './tokens.js';
 
 export const column: CSSProperties = { display: 'flex', flexDirection: 'column' };
 
@@ -15,7 +15,7 @@ export const fill: CSSProperties = { flexGrow: 1, flexShrink: 1, flexBasis: '0px
 
 export const surface: CSSProperties = {
   borderRadius: radius.large,
-  borderWidth: '1px',
+  borderWidth: borderWidth.thin,
   borderColor: colors.border,
   backgroundColor: colors.surface,
 };

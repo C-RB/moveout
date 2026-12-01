@@ -1,9 +1,18 @@
+import type { CSSProperties } from '@lynx-js/types';
 import { AppText } from '../../components/AppText.js';
-import { colors, radius, spacing } from '../../theme/tokens.js';
+import { borderWidth, colors, radius, spacing } from '../../theme/tokens.js';
+
+const banner: CSSProperties = {
+  padding: spacing.md,
+  borderRadius: radius.medium,
+  borderWidth: borderWidth.thin,
+  borderColor: colors.accent,
+  backgroundColor: colors.surface,
+};
 
 export function PrivacyBanner() {
   return (
-    <view style={{ padding: spacing.md, borderRadius: radius.medium, borderWidth: '1px', borderColor: colors.accent, backgroundColor: colors.surface }}>
+    <view style={banner}>
       <AppText variant="caption" color={colors.accent}>
         Privacidad local: Todo se procesa de forma segura en tu teléfono. No guardamos ni enviamos video.
       </AppText>
