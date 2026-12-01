@@ -17,7 +17,6 @@ function progressRatio(trophy: Trophy): number {
   return trophy.progress ? trophy.progress.current / trophy.progress.target : 0;
 }
 
-/** El trofeo bloqueado y visible que está más cerca de conseguirse. */
 function findNextTrophy(trophies: Trophy[]): Trophy | undefined {
   return trophies
     .filter((trophy) => !trophy.unlocked && !trophy.secret)

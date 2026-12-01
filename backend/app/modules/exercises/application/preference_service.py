@@ -1,4 +1,3 @@
-"""Casos de uso de preferencias (#34, #35)."""
 import uuid
 from collections.abc import Callable
 

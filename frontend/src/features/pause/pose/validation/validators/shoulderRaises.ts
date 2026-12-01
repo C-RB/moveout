@@ -12,7 +12,7 @@ const KEY_INDICES = [
   LEFT_WRIST, RIGHT_WRIST, LEFT_HIP, RIGHT_HIP,
 ];
 
-// Ángulos en grados (cadera-hombro-codo para la altura del brazo).
+// Grados.
 const RESTING_ARM_ANGLE = 50;
 const RAISED_ARM_ANGLE = 85;
 const STRAIGHT_ELBOW_ANGLE = 150;

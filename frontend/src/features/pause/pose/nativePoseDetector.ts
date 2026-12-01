@@ -15,7 +15,6 @@ export function isNativePoseAvailable(): boolean {
   return Boolean(NativeModules.PoseModule);
 }
 
-/** Recibe de `PoseModule` (Kotlin) los eventos de MediaPipe. */
 export function createNativePoseDetector(): PoseDetector {
   const module = NativeModules.PoseModule as PoseNativeModule;
   const emitter = lynx.getJSModule('GlobalEventEmitter');

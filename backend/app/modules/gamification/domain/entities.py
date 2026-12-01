@@ -5,7 +5,6 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class Trophy:
-    """Un trofeo con el avance de un usuario."""
 
     id: uuid.UUID
     name: str
@@ -22,5 +21,4 @@ class Trophy:
 
     @property
     def hidden(self) -> bool:
-        """Un secreto bloqueado no revela su nombre, condición ni avance."""
         return self.secret and not self.unlocked

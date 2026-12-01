@@ -1,4 +1,3 @@
-"""Forma JSON de las peticiones y respuestas, según los contratos."""
 import uuid
 from datetime import datetime
 

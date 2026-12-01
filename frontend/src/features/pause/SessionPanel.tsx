@@ -21,7 +21,6 @@ function Metric({ label, value, highlight }: { label: string; value: string; hig
   );
 }
 
-/** Serie, repeticiones y tiempo estimado que falta para terminar la serie. */
 export function SessionPanel({ progress, totalSets, secondsPerRep }: SessionPanelProps) {
   const remainingSeconds = (progress.repsPerSet - progress.reps) * secondsPerRep;
   return (

@@ -8,7 +8,6 @@ import type { IconName } from './icons.js';
 interface HeaderProps {
   title: string;
   subtitle?: string;
-  /** Si se entrega, muestra el botón para volver. */
   onBack?: () => void;
   trailingIcon?: IconName;
 }

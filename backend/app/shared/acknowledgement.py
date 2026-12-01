@@ -1,4 +1,3 @@
-"""Acuse común de los eventos que el cliente reintenta con el mismo `event_id`."""
 import uuid
 from dataclasses import dataclass
 from datetime import datetime

@@ -7,9 +7,9 @@ export interface Exercise {
   difficulty: Difficulty;
   requiresCamera: boolean;
   sets: number;
-  /** Null en los ejercicios por tiempo. */
+  // Null si es por tiempo.
   repsPerSet: number | null;
-  /** Null en los ejercicios por repeticiones. */
+  // Null si es por repeticiones.
   activeSeconds: number | null;
   secondsPerRep: number | null;
   restSeconds: number;
@@ -19,11 +19,10 @@ export interface Exercise {
   spaceRequired: string;
 }
 
-/** Rangos que la API admite al personalizar un ejercicio. */
 export interface ExerciseLimits {
   minSets: number;
   maxSets: number;
-  /** Null en los ejercicios por repeticiones. */
+  // Null si es por repeticiones.
   minActiveSeconds: number | null;
   maxActiveSeconds: number | null;
   maxRestSeconds: number;
@@ -38,7 +37,7 @@ export interface ExercisePreference {
   restSeconds: number;
   allowedContextIds: string[];
   excluded: boolean;
-  /** Control de concurrencia: 0 mientras no se ha guardado. */
+  // 0 si nunca se ha guardado.
   version: number;
 }
 
@@ -46,7 +45,7 @@ export type TrophyRarity = 'COMUN' | 'RARO' | 'EPICO' | 'SECRETO';
 
 export interface Trophy {
   id: string;
-  /** Null mientras un trofeo secreto siga bloqueado, igual que la condición y el avance. */
+  // Los secretos bloqueados llegan sin nombre, condición ni avance.
   name: string | null;
   rarity: TrophyRarity;
   secret: boolean;
@@ -58,6 +57,6 @@ export interface Trophy {
 export interface StreakSummary {
   days: number;
   forgivenessAvailable: boolean;
-  /** Lunes a domingo: true si hubo pausa ese día. */
+  // De lunes a domingo.
   week: boolean[];
 }

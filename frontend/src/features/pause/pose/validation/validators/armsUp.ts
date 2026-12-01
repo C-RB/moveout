@@ -4,7 +4,7 @@ import { areVisible } from '../visibility.js';
 
 const KEY_INDICES = [NOSE, LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_WRIST, RIGHT_WRIST];
 
-/** Una repetición es subir las manos sobre la cabeza y bajarlas. En MediaPipe `y` crece hacia abajo. */
+// En MediaPipe, y crece hacia abajo.
 function validate(landmarks: Landmark[], state: ValidatorState): ValidatorResult {
   if (!areVisible(landmarks, KEY_INDICES)) {
     return { ok: false, feedback: 'Muestra tu cabeza, hombros y manos', repCompleted: false, phase: state.phase };

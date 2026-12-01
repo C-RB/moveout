@@ -1,4 +1,3 @@
-/** Iconos Lucide rasterizados para `<image>`. */
 export const tabIcons = {
   home: {
     size: '18.5px',

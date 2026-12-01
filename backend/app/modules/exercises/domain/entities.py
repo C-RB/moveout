@@ -4,13 +4,12 @@ from datetime import datetime
 
 
 def estimate_duration_seconds(sets: int, work_seconds_per_set: int, rest_seconds: int) -> int:
-    """Supuesto (los contratos no fijan la fórmula): el descanso va solo entre series."""
+    """El descanso va solo entre series (el contrato no fija la fórmula)."""
     return sets * work_seconds_per_set + (sets - 1) * rest_seconds
 
 
 @dataclass(frozen=True)
 class Configuration:
-    """Con qué valores se ejecuta un ejercicio: por repeticiones o por tiempo."""
 
     sets: int
     repetitions: int | None
@@ -48,7 +47,6 @@ class Exercise:
 
 @dataclass(frozen=True)
 class PreferenceValues:
-    """Lo que el usuario puede personalizar."""
 
     sets: int
     active_seconds: int | None

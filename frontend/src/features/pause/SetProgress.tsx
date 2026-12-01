@@ -7,7 +7,7 @@ interface SetProgressProps {
   currentSet: number;
   totalSets: number;
   goal: string;
-  /** Avance de la serie actual, entre 0 y 1. */
+  // De 0 a 1.
   value: number;
 }
 

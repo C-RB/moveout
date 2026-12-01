@@ -8,16 +8,14 @@ export interface RoutineProgress {
   currentSet: number;
   reps: number;
   repsPerSet: number;
-  /** Segundos que faltan del descanso entre series; 0 si no se está descansando. */
+  // 0 si no hay descanso.
   restRemaining: number;
   isFinished: boolean;
   addRep: () => void;
-  /** Cierra la serie actual: la usan los ejercicios por tiempo. */
   completeSet: () => void;
   skipRest: () => void;
 }
 
-/** Avanza repeticiones, series y descansos; en pausa no cuenta ni corre el descanso. */
 export function useRoutineProgress(exercise: Exercise | null, isPaused = false): RoutineProgress {
   const totalSets = exercise?.sets ?? 1;
   const repsPerSet = exercise?.repsPerSet ?? DEFAULT_REPS_PER_SET;

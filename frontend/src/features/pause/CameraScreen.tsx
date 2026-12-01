@@ -25,7 +25,6 @@ function PostureAlert({ text }: { text: string }) {
   );
 }
 
-/** Pausa guiada por cámara: la imagen ocupa la pantalla y los datos van encima. */
 export function CameraScreen({ exerciseId }: { exerciseId: string }) {
   const { back, reset } = useNavigation();
   const state = useExercise(exerciseId);

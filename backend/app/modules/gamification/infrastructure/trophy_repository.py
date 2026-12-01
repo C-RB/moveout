@@ -27,7 +27,6 @@ class SqlTrophyRepository:
     def find(
         self, user_id: uuid.UUID, unlocked: bool | None, after_id: uuid.UUID | None, limit: int
     ) -> list[Trophy]:
-        # Unión externa: un trofeo sin avance también se muestra.
         query = select(TrophyRow, UserTrophyRow).outerjoin(
             UserTrophyRow,
             and_(

@@ -22,7 +22,6 @@ interface ExerciseConfigScreenProps {
   onSelectTab: (tab: TabId) => void;
 }
 
-/** Configuración personal del ejercicio: series, tiempos, contextos y exclusión. */
 export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfigScreenProps) {
   const { back } = useNavigation();
   const { state, draft, saveFailed, updateDraft, saveDraft } = useExerciseConfig(exerciseId);

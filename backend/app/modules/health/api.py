@@ -11,7 +11,6 @@ router = APIRouter()
 
 @router.get("/health")
 def get_health(session: Session = Depends(get_session)):
-    """#52. Sin autenticación; no expone secretos, usuarios ni topología."""
     try:
         session.execute(text("SELECT 1"))
     except SQLAlchemyError:

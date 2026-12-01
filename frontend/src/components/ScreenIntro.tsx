@@ -7,7 +7,6 @@ interface ScreenIntroProps {
   title: string;
 }
 
-/** Encabezado de las pantallas de pausa, sin botón para volver. */
 export function ScreenIntro({ eyebrow, title }: ScreenIntroProps) {
   return (
     <view style={{ ...column, gap: spacing.xs }}>

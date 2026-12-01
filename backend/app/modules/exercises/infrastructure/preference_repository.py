@@ -62,7 +62,7 @@ class SqlPreferenceRepository:
         values: PreferenceValues,
         expected_version: int,
     ) -> bool:
-        # La condición sobre la versión hace atómico el If-Match; un trigger la incrementa.
+        # Filtrar por versión hace atómico el If-Match.
         statement = (
             update(PreferenceRow)
             .where(

@@ -45,7 +45,6 @@ interface PageDto<T> {
   pagination: { next_cursor: string | null };
 }
 
-/** Recorre todas las páginas de una lista. `path` puede traer ya sus filtros. */
 export async function fetchAllPages<T>(path: string): Promise<T[]> {
   const items: T[] = [];
   const separator = path.includes('?') ? '&' : '?';

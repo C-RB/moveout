@@ -1,4 +1,4 @@
-"""Esquema completo del equipo (docs/db/revision_modelo.md)."""
+"""Esquema inicial."""
 from pathlib import Path
 
 from alembic import op
@@ -10,7 +10,7 @@ SCHEMA_FILE = Path(__file__).resolve().parents[1] / "sql" / "0001_esquema_inicia
 
 
 def upgrade() -> None:
-    # El cursor del driver acepta el script completo con varias sentencias y funciones.
+    # El cursor del driver acepta el script completo.
     with op.get_bind().connection.cursor() as cursor:
         cursor.execute(SCHEMA_FILE.read_text())
 

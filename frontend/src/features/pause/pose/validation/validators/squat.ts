@@ -11,7 +11,7 @@ import { areVisible } from '../visibility.js';
 const LEFT_SIDE = [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE, LEFT_ANKLE];
 const RIGHT_SIDE = [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE];
 
-// Umbrales en grados, calibrados con pruebas reales.
+// Grados, ajustados con pruebas reales.
 const STANDING_KNEE_ANGLE = 160;
 const HALF_SQUAT_ANGLE = 110;
 const DEEP_SQUAT_ANGLE = 90;
@@ -36,7 +36,6 @@ function getVisibleSide(landmarks: Landmark[]): VisibleSide {
   return right ? 'right' : 'none';
 }
 
-/** Ángulo del lado visible; si se ven los dos, el promedio. */
 function angleOfVisibleSide(side: VisibleSide, left: number, right: number): number {
   if (side === 'both') return (left + right) / 2;
   return side === 'right' ? right : left;

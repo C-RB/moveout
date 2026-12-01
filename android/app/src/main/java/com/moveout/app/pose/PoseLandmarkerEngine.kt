@@ -8,12 +8,9 @@ import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import java.io.Closeable
 
-/** Un punto del cuerpo; x e y normalizados entre 0 y 1. */
+// x e y van de 0 a 1.
 data class PoseLandmark(val x: Float, val y: Float, val z: Float, val visibility: Float)
 
-/**
- * Envuelve MediaPipe Pose Landmarker. Todo corre en el teléfono: no hay red ni video guardado.
- */
 class PoseLandmarkerEngine(context: Context) : Closeable {
 
     private val landmarker: PoseLandmarker = createLandmarker(context)
@@ -21,7 +18,6 @@ class PoseLandmarkerEngine(context: Context) : Closeable {
     // MediaPipe exige marcas de tiempo estrictamente crecientes.
     private var lastTimestampMs = -1L
 
-    /** Devuelve los 33 puntos de la persona, o una lista vacía si no hay nadie en cuadro. */
     fun detect(bitmap: Bitmap, timestampMs: Long): List<PoseLandmark> {
         val safeTimestamp = maxOf(timestampMs, lastTimestampMs + 1)
         lastTimestampMs = safeTimestamp

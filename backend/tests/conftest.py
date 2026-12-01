@@ -1,4 +1,3 @@
-"""Base de pruebas aparte (moveout_test), creada desde la migración en cada ejecución."""
 import os
 import time
 import uuid

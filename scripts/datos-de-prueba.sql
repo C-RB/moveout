@@ -1,8 +1,7 @@
--- SOLO DESARROLLO LOCAL. Los revisores y la fuente son ficticios: nadie ha revisado estos
--- ejercicios (OTR-11). No ejecutar en un servidor ni en una entrega.
+-- SOLO DESARROLLO: revisores y fuente son ficticios. No usar en un servidor.
 BEGIN;
 
--- Usuario con el que se conecta la app de depuración (mientras no exista el inicio de sesión).
+-- Usuario de la app de depuración.
 INSERT INTO usuario (usuario_id, email, password_hash)
 VALUES ('00000000-0000-4000-8000-0000000000aa', 'desarrollo@moveout.local', 'sin-inicio-de-sesion')
 ON CONFLICT DO NOTHING;
@@ -18,7 +17,6 @@ VALUES
    'Dos metros libres', 'PRUEBA - sin fuente')
 ON CONFLICT (ejercicio_id) DO NOTHING;
 
--- Por tiempo: lleva segundos activos en lugar de repeticiones.
 INSERT INTO ejercicio (ejercicio_id, nombre, categoria, dificultad, requiere_camara, series, segundos_activos,
                        segundos_descanso, espacio_requerido, referencia_fuente)
 VALUES ('00000000-0000-4000-8000-000000000004', 'Rotación de cuello y hombros', 'ESTIRAMIENTO', 1, false, 3, 30, 30,
@@ -80,7 +78,7 @@ INSERT INTO definicion_trofeo (trofeo_id, nombre, rareza, secreto, condicion, me
   ('00000000-0000-4000-8000-000000000104', 'Madrugador', 'SECRETO', true, 'Haz una pausa antes de las 7.', 1)
 ON CONFLICT (trofeo_id) DO NOTHING;
 
--- Avance de ejemplo: ningún proceso calcula todavía los trofeos.
+-- Avance de ejemplo: todavía nada lo calcula.
 INSERT INTO trofeo_usuario (usuario_id, trofeo_id, avance_actual, fecha_desbloqueo) VALUES
   ('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-8000-000000000101', 15, NULL),
   ('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-8000-000000000102', 1, now()),

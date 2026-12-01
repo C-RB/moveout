@@ -18,7 +18,6 @@ import com.moveout.app.module.PoseHost
 import com.moveout.app.module.PoseModule
 import com.moveout.app.ui.CameraPreviewUI
 
-/** Aloja la interfaz de Lynx y le presta al módulo de pose la cámara y los permisos. */
 class MainActivity : AppCompatActivity(), PoseHost, NavigationHost {
 
     private lateinit var lynxView: LynxView

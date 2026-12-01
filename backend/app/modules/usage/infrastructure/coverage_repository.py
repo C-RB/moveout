@@ -41,7 +41,7 @@ class SqlCoverageRepository:
         self._session = session
 
     def add(self, event: CoverageEvent) -> datetime | None:
-        # Insertar sin consultar antes evita que dos reintentos simultáneos choquen.
+        # Sin consulta previa, dos reintentos simultáneos no chocan.
         statement = (
             insert(CoverageEventRow)
             .values(**_columns(event))

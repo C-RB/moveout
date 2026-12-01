@@ -1,4 +1,3 @@
-"""Puertos que la aplicación necesita; la infraestructura los implementa."""
 import uuid
 from dataclasses import dataclass
 from typing import Protocol
@@ -24,7 +23,6 @@ class ExerciseRepository(Protocol):
 
 
 class ContextRepository(Protocol):
-    """Solo lectura: los contextos los administra otro módulo."""
 
     def categories_of(self, user_id: uuid.UUID, context_id: uuid.UUID) -> set[str] | None:
         """None si el contexto no existe o es de otra persona."""

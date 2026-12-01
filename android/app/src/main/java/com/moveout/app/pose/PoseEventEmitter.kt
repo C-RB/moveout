@@ -3,23 +3,19 @@ package com.moveout.app.pose
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Convierte estados y puntos al JSON del evento `moveout:pose`:
- * `{"type":"status","status":…}` o `{"type":"frame","landmarks":[{x,y,z,visibility}]}`.
- */
+// El formato del JSON debe coincidir con nativePoseDetector.ts.
 class PoseEventEmitter(private val send: (eventName: String, payloadJson: String) -> Unit) {
 
     private var lastStatus: PoseStatus? = null
     private var lastFrameSentMs = 0L
 
-    /** Solo envía cuando el estado cambia. */
     fun status(status: PoseStatus) {
         if (status == lastStatus) return
         lastStatus = status
         emit(JSONObject().put("type", "status").put("status", status.name))
     }
 
-    /** Limita la frecuencia para no saturar el puente con JavaScript. */
+    // Se limita para no saturar el puente con JavaScript.
     fun frame(landmarks: List<PoseLandmark>, nowMs: Long) {
         if (nowMs - lastFrameSentMs < FRAME_INTERVAL_MS) return
         lastFrameSentMs = nowMs

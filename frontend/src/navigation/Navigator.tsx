@@ -7,7 +7,7 @@ import { useAndroidBack } from './useAndroidBack.js';
 interface Navigation {
   route: Route;
   push: (route: Route) => void;
-  /** Cambia la pantalla actual sin dejarla en el historial. */
+  // No deja la pantalla actual en el historial.
   replace: (route: Route) => void;
   back: () => void;
   reset: (route: Route) => void;

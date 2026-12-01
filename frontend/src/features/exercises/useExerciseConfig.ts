@@ -12,7 +12,6 @@ async function loadConfig(exerciseId: string) {
   return { exercise, preference };
 }
 
-/** Carga la configuración, mantiene los cambios sin guardar y los envía. */
 export function useExerciseConfig(exerciseId: string) {
   const state = useAsync(() => loadConfig(exerciseId), [exerciseId]);
   const [draft, setDraft] = useState<ExercisePreference | null>(null);

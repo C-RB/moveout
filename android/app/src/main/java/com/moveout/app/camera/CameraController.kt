@@ -15,10 +15,8 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Cuadro ya girado en vertical, listo para MediaPipe. */
 typealias FrameListener = (bitmap: Bitmap, timestampMs: Long) -> Unit
 
-/** Abre la cámara frontal con CameraX: vista previa (si existe) y análisis de cuadros. */
 class CameraController(
     private val context: Context,
     private val previewView: () -> PreviewView?,
@@ -28,7 +26,7 @@ class CameraController(
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var provider: ProcessCameraProvider? = null
 
-    /** Debe llamarse en el hilo principal. */
+    // Solo desde el hilo principal.
     fun start(owner: LifecycleOwner, onError: (Throwable) -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -40,7 +38,6 @@ class CameraController(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    /** Vuelve a enlazar para incluir una vista previa creada después de iniciar. */
     fun rebind(owner: LifecycleOwner) {
         provider?.let { bind(it, owner) }
     }
@@ -50,10 +47,7 @@ class CameraController(
         provider = null
     }
 
-    /**
-     * Cierra la cámara. `onIdle` corre en el hilo de análisis después del último cuadro,
-     * para liberar ahí lo que el análisis estaba usando.
-     */
+    // onIdle corre después del último cuadro, en el hilo de análisis.
     fun release(onIdle: () -> Unit) {
         stop()
         analysisExecutor.execute(onIdle)

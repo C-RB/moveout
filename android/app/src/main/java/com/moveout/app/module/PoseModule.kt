@@ -9,7 +9,6 @@ import com.moveout.app.pose.PoseEventEmitter
 import com.moveout.app.pose.PoseSession
 import com.moveout.app.pose.PoseStatus
 
-/** Puente con JavaScript (`NativeModules.PoseModule`): atiende las llamadas y el permiso de cámara. */
 class PoseModule(context: Context, extraData: Any?) : LynxModule(context, extraData) {
 
     private val host = extraData as PoseHost

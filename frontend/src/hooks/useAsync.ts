@@ -5,7 +5,6 @@ export type AsyncState<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T };
 
-/** Ejecuta una carga asíncrona al montar la vista y expone su estado. */
 export function useAsync<T>(load: () => Promise<T>, deps: unknown[] = []): AsyncState<T> {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
 

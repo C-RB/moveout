@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.view.View
 import com.moveout.app.pose.PoseLandmark
 
-/** Dibuja el esqueleto detectado encima de la vista previa de la cámara frontal. */
 class SkeletonOverlayView(context: Context) : View(context) {
 
     private data class Pose(val landmarks: List<PoseLandmark>, val imageWidth: Int, val imageHeight: Int)
@@ -24,7 +23,7 @@ class SkeletonOverlayView(context: Context) : View(context) {
     }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
-    /** Se puede llamar desde cualquier hilo. */
+    // Se llama desde otros hilos.
     fun show(landmarks: List<PoseLandmark>, imageWidth: Int, imageHeight: Int) {
         pose = Pose(landmarks, imageWidth, imageHeight)
         postInvalidate()
@@ -37,12 +36,12 @@ class SkeletonOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val current = pose ?: return
-        // Mismo recorte que la vista previa (FILL_CENTER) para que los puntos caigan sobre el cuerpo.
+        // Mismo recorte que la vista previa.
         val scale = maxOf(width.toFloat() / current.imageWidth, height.toFloat() / current.imageHeight)
         val offsetX = (width - current.imageWidth * scale) / 2
         val offsetY = (height - current.imageHeight * scale) / 2
 
-        // La cámara frontal se muestra como espejo, así que x se invierte.
+        // La cámara frontal se ve como espejo.
         fun screenX(point: PoseLandmark) = (1 - point.x) * current.imageWidth * scale + offsetX
         fun screenY(point: PoseLandmark) = point.y * current.imageHeight * scale + offsetY
 
@@ -63,7 +62,6 @@ class SkeletonOverlayView(context: Context) : View(context) {
     private companion object {
         const val MIN_VISIBILITY = 0.5f
 
-        // Índices de MediaPipe Pose: hombros, brazos, tronco y piernas.
         val BONES = listOf(
             11 to 12,
             11 to 13, 13 to 15,

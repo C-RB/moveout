@@ -1,4 +1,4 @@
-/** Valores del sistema de diseño. Las medidas llevan unidad porque Lynx lo exige. */
+// Las medidas llevan unidad porque Lynx lo exige.
 export const colors = {
   background: '#0d0d14',
   surface: '#161722',
