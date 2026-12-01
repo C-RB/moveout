@@ -62,7 +62,7 @@ scripts/    Compilación y datos de desarrollo
 - Docker y Docker Compose
 - Node.js 22 o superior
 - JDK 17 o superior y Android SDK
-- Teléfono con Android 8 o superior (la cámara no funciona en emulador)
+- Teléfono con Android 10 o superior (la cámara no funciona en emulador)
 
 ### Backend
 

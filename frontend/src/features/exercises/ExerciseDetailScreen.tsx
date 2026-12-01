@@ -1,3 +1,4 @@
+import { validatorFor } from '../pause/pose/validatorByExercise.js';
 import { useExercise } from './useExercise.js';
 import { AppText } from '../../components/AppText.js';
 import { Button } from '../../components/Button.js';
@@ -23,6 +24,7 @@ export function ExerciseDetailScreen({ exerciseId }: { exerciseId: string }) {
   }
 
   const exercise = state.data;
+  const usesCamera = exercise.requiresCamera && validatorFor(exerciseId) !== undefined;
   return (
     <Screen>
       <Header title="Detalle de ejercicio" onBack={back} />
@@ -43,7 +45,12 @@ export function ExerciseDetailScreen({ exerciseId }: { exerciseId: string }) {
         <Callout title="Espacio necesario" text={exercise.spaceRequired} />
       </Body>
       <Footer>
-        <Button label="Comenzar pausa" onTap={() => push({ name: 'pauseManual', exerciseId })} />
+        {usesCamera && <Button label="Continuar" onTap={() => push({ name: 'pausePreparation', exerciseId })} />}
+        <Button
+          label={usesCamera ? 'Continuar sin cámara' : 'Continuar'}
+          variant={usesCamera ? 'secondary' : 'primary'}
+          onTap={() => push({ name: 'pauseManual', exerciseId })}
+        />
       </Footer>
     </Screen>
   );
