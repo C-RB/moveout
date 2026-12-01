@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.modules.exercises.domain.entities import Configuration, Exercise, Preference
 from app.modules.exercises.domain.repositories import (
@@ -76,13 +76,7 @@ class CatalogService:
         categories = self._contexts.categories_of(criteria.user_id, context_id)
         if categories is None:
             raise ApiError(422, "VALIDATION_ERROR", [{"field": "context_id", "issue": "unknown"}])
-        return CatalogFilter(
-            criteria.user_id,
-            criteria.only_excluded,
-            criteria.difficulty,
-            criteria.requires_camera,
-            categories,
-        )
+        return replace(criteria, categories=categories)
 
     def _with_contexts(self, user_id: uuid.UUID, exercises: list[Exercise]) -> list[CatalogItem]:
         ids_by_category = self._contexts.ids_by_category(user_id)
