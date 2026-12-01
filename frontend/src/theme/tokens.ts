@@ -12,6 +12,7 @@ export const colors = {
   warning: '#f5a524',
   warningBackground: '#2a2111',
   danger: '#ff4d4f',
+  dangerBackground: '#2a161c',
   backdrop: 'rgba(0, 0, 0, 0.7)',
   control: '#343646',
   purple: '#a855f7',
