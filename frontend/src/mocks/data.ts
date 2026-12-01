@@ -52,6 +52,22 @@ export const exercises: Exercise[] = [
     stopSignals: STOP_SIGNALS,
     spaceRequired: 'Dos metros libres',
   },
+  {
+    id: '00000000-0000-4000-8000-000000000004',
+    name: 'Rotación de cuello y hombros',
+    categoryLabel: 'Estiramientos',
+    difficulty: 'LOW',
+    requiresCamera: false,
+    sets: 3,
+    repsPerSet: null,
+    activeSeconds: 30,
+    secondsPerRep: null,
+    restSeconds: 30,
+    steps: ['Siéntate con la espalda recta.', 'Gira los hombros hacia atrás lentamente.', 'Inclina la cabeza a cada lado sin forzar.'],
+    precautions: ['Haz movimientos suaves, sin rebotes.'],
+    stopSignals: STOP_SIGNALS,
+    spaceRequired: 'Se puede hacer sentado',
+  },
 ];
 
 export const streak: StreakSummary = {
