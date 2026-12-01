@@ -16,3 +16,4 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/*.task
 android/app/src/main/assets/*.bundle
+*.tsbuildinfo
