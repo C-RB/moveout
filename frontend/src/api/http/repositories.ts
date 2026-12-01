@@ -1,31 +1,17 @@
-import type { ExerciseRepository, PreferenceRepository } from '../repositories.js';
+import type { ExerciseRepository, PreferenceRepository, TrophyRepository } from '../repositories.js';
 import type { Exercise } from '../types.js';
-import { apiRequest } from './client.js';
-import { applyConfiguration, toExercise, toPreference } from './dto.js';
-import type { EffectiveConfigurationDto, ExerciseDto, PreferenceDto } from './dto.js';
+import { apiRequest, fetchAllPages } from './client.js';
+import { applyConfiguration, toExercise, toPreference, toTrophy } from './dto.js';
+import type { EffectiveConfigurationDto, ExerciseDto, PreferenceDto, TrophyDto } from './dto.js';
 
-const PAGE_SIZE = 100;
-
-interface ExercisePageDto {
-  data: ExerciseDto[];
-  pagination: { next_cursor: string | null };
-}
-
-async function fetchAllPages(query: string): Promise<Exercise[]> {
-  const exercises: Exercise[] = [];
-  let cursor: string | null = null;
-  do {
-    const next: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
-    const page: ExercisePageDto = await apiRequest(`/exercises?limit=${PAGE_SIZE}${query}${next}`);
-    exercises.push(...page.data.map(toExercise));
-    cursor = page.pagination.next_cursor;
-  } while (cursor);
-  return exercises;
+async function listExercises(filter = ''): Promise<Exercise[]> {
+  const exercises = await fetchAllPages<ExerciseDto>(`/exercises${filter}`);
+  return exercises.map(toExercise);
 }
 
 export const httpExerciseRepository: ExerciseRepository = {
-  list: () => fetchAllPages(''),
-  listExcluded: () => fetchAllPages('&excluded=true'),
+  list: () => listExercises(),
+  listExcluded: () => listExercises('?excluded=true'),
   async get(id) {
     const { data } = await apiRequest<{
       data: { exercise: ExerciseDto; effective_configuration: EffectiveConfigurationDto };
@@ -52,5 +38,12 @@ export const httpPreferenceRepository: PreferenceRepository = {
       },
     });
     return toPreference(data);
+  },
+};
+
+export const httpTrophyRepository: TrophyRepository = {
+  async list() {
+    const trophies = await fetchAllPages<TrophyDto>('/gamification/trophies');
+    return trophies.map(toTrophy);
   },
 };

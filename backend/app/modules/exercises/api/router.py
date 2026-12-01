@@ -8,7 +8,6 @@ from app.modules.exercises.api.schemas import (
     ExerciseDetailResponse,
     ExerciseListOut,
     ExerciseOut,
-    PaginationOut,
     PreferenceIn,
     PreferenceOut,
     PreferenceResponse,
@@ -19,6 +18,7 @@ from app.modules.exercises.domain.repositories import CatalogFilter
 from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
 from app.shared.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from app.shared.schemas import PaginationOut
 
 router = APIRouter()
 
@@ -45,7 +45,7 @@ def list_exercises(
     page = catalog.list_exercises(criteria, context_id, cursor, limit)
     return ExerciseListOut(
         data=[ExerciseOut.from_item(item) for item in page.items],
-        pagination=PaginationOut(next_cursor=page.next_cursor, has_more=page.next_cursor is not None),
+        pagination=PaginationOut.after(page.next_cursor),
     )
 
 
