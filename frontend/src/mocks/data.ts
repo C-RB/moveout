@@ -2,6 +2,7 @@ import type { Exercise, StreakSummary, Trophy } from '../api/types.js';
 
 const STOP_SIGNALS = ['Dolor', 'Mareo', 'Pérdida de equilibrio', 'Malestar'];
 
+// Mismos ids que scripts/datos-de-prueba.sql, para que los validadores de postura coincidan.
 export const exercises: Exercise[] = [
   {
     id: '00000000-0000-4000-8000-000000000001',
