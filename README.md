@@ -40,7 +40,8 @@ flowchart LR
     API <--> DB[(PostgreSQL)]
 ```
 
-- **Aplicación:** Clean Architecture con capas de presentación, aplicación, dominio e infraestructura.
+- **Aplicación:** pantallas y lógica separadas por función, con el acceso a datos detrás de interfaces y la
+  cámara en módulos nativos.
 - **Backend:** monolito modular. Cada módulo se divide en `api`, `application`, `domain` e
   `infrastructure`.
 - **Módulos:** cuentas; contextos y reglas; uso e intervenciones; pausas y verificación; ruleta y
