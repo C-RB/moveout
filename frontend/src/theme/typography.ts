@@ -6,6 +6,7 @@ import { colors } from './tokens.js';
 export const textVariants = {
   display: { fontSize: '56px', fontWeight: '700', color: colors.textPrimary },
   title: { fontSize: '24px', fontWeight: '700', color: colors.textPrimary },
+  screenName: { fontSize: '22px', fontWeight: '500', color: colors.textPrimary },
   heading: { fontSize: '18px', fontWeight: '700', color: colors.textPrimary },
   bodyStrong: { fontSize: '14px', fontWeight: '700', color: colors.textPrimary },
   body: { fontSize: '14px', fontWeight: '400', color: colors.textPrimary },

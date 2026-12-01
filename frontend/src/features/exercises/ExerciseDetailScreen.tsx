@@ -8,7 +8,8 @@ import { Header } from '../../components/Header.js';
 import { Body, Footer, Screen } from '../../components/Screen.js';
 import { StatusMessage } from '../../components/StatusMessage.js';
 import { useNavigation } from '../../navigation/Navigator.js';
-import { colors } from '../../theme/tokens.js';
+import { fill, row } from '../../theme/layout.js';
+import { colors, spacing } from '../../theme/tokens.js';
 
 export function ExerciseDetailScreen({ exerciseId }: { exerciseId: string }) {
   const { back, push } = useNavigation();
@@ -33,13 +34,16 @@ export function ExerciseDetailScreen({ exerciseId }: { exerciseId: string }) {
         <Card>
           <AppText variant="heading">Pasos clave</AppText>
           {exercise.steps.map((step, index) => (
-            <AppText key={step} variant="caption" color={colors.textMuted}>
-              {index + 1}. {step}
-            </AppText>
+            <view key={step} style={{ ...row, alignItems: 'flex-start', gap: spacing.sm }}>
+              <AppText variant="bodyStrong">{index + 1}.</AppText>
+              <view style={fill}>
+                <AppText variant="caption" color={colors.textMuted}>{step}</AppText>
+              </view>
+            </view>
           ))}
         </Card>
         {exercise.precautions.map((precaution) => (
-          <Callout key={precaution} tone="warning" title="Seguridad" text={precaution} />
+          <Callout key={precaution} tone="warning" icon="warning" title="Seguridad" text={precaution} />
         ))}
         <Callout tone="warning" title="Detente si sientes" text={exercise.stopSignals.join(', ')} />
         <Callout title="Espacio necesario" text={exercise.spaceRequired} />

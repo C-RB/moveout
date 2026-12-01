@@ -1,3 +1,4 @@
+import { InfoTag } from './InfoTag.js';
 import { useEffect, useState } from '@lynx-js/react';
 
 import { exerciseRepository, preferenceRepository } from '../../api/services.js';
@@ -8,7 +9,6 @@ import { Stepper } from '../../components/Stepper.js';
 import { Button } from '../../components/Button.js';
 import { Callout } from '../../components/Callout.js';
 import { Card } from '../../components/Card.js';
-import { Chip } from '../../components/Chip.js';
 import { Header } from '../../components/Header.js';
 import { Body, Footer, Screen } from '../../components/Screen.js';
 import { SectionTitle } from '../../components/SectionTitle.js';
@@ -68,11 +68,11 @@ export function ExerciseConfigScreen({ exerciseId, onSelectTab }: ExerciseConfig
       <Header title="Configuración de Pausa" subtitle={exercise.name} onBack={back} />
       <Body>
         <SectionTitle>Detalles del ejercicio</SectionTitle>
-        <view style={{ ...row, gap: spacing.sm }}>
-          <Chip label={exercise.categoryLabel} />
-          <Chip label={difficultyLabel[exercise.difficulty]} />
+        <view style={{ ...row, flexWrap: 'wrap', gap: spacing.sm }}>
+          <InfoTag label={exercise.categoryLabel} />
+          <InfoTag label={difficultyLabel[exercise.difficulty]} />
+          <InfoTag label={exercise.requiresCamera ? 'Requiere cámara' : 'No requiere cámara'} />
         </view>
-        <Chip label={exercise.requiresCamera ? 'Requiere cámara' : 'No requiere cámara'} />
 
         <SectionTitle>Ajustes</SectionTitle>
         <Stepper label="Cantidad de series" value={draft.sets} max={10} onChange={(sets) => update({ sets })} />

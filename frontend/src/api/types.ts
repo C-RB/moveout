@@ -34,11 +34,12 @@ export type TrophyRarity = 'COMUN' | 'RARO' | 'EPICO' | 'SECRETO';
 
 export interface Trophy {
   id: string;
-  name: string;
-  description: string;
+  /** Null mientras un trofeo secreto siga bloqueado, igual que la condición y el avance. */
+  name: string | null;
   rarity: TrophyRarity;
-  progress: number;
-  target: number;
+  secret: boolean;
+  condition: string | null;
+  progress: { current: number; target: number } | null;
   unlocked: boolean;
 }
 

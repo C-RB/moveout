@@ -1,3 +1,4 @@
+import { CountdownRing } from './CountdownRing.js';
 import { AppText } from '../../components/AppText.js';
 import { Button } from '../../components/Button.js';
 import { Footer, Screen } from '../../components/Screen.js';
@@ -21,8 +22,7 @@ export function CountdownScreen({ exerciseId }: { exerciseId: string }) {
         <AppText variant="caption" align="center">
           Asegúrate de tener al menos 1.5 metros libres a tu alrededor.
         </AppText>
-        <AppText variant="display">{remaining}</AppText>
-        <AppText variant="label" color={colors.accent}>SEGUNDOS</AppText>
+        <CountdownRing seconds={remaining} />
       </view>
       <Footer>
         <Button label="Omitir cuenta atrás" variant="secondary" onTap={start} />

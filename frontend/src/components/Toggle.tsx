@@ -20,7 +20,7 @@ export function Toggle({ value, onChange }: ToggleProps) {
         alignItems: value ? 'flex-end' : 'flex-start',
       }}
     >
-      <view style={{ width: '22px', height: '22px', borderRadius: radius.pill, backgroundColor: colors.textPrimary }} />
+      <view style={{ width: '22px', height: '22px', borderRadius: radius.pill, backgroundColor: value ? colors.onAccent : colors.textPrimary }} />
     </view>
   );
 }
