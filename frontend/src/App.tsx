@@ -33,7 +33,7 @@ function Routes() {
     case 'pauseManual': return <ManualPauseScreen exerciseId={route.exerciseId} />;
     case 'pauseNotDetected': return <NotDetectedScreen exerciseId={route.exerciseId} />;
     case 'pauseCompleted': return <CompletedScreen />;
-    case 'achievements': return <AchievementsScreen onSelectTab={selectTab} />;
+    case 'achievements': return <AchievementsScreen trophyId={route.trophyId} onSelectTab={selectTab} />;
   }
 }
 

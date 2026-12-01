@@ -9,4 +9,4 @@ export type Route =
   | { name: 'pauseManual'; exerciseId: string }
   | { name: 'pauseNotDetected'; exerciseId: string }
   | { name: 'pauseCompleted' }
-  | { name: 'achievements' };
+  | { name: 'achievements'; trophyId?: string };
