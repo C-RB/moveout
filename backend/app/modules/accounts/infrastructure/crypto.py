@@ -61,4 +61,4 @@ class OpaqueTokenGenerator:
 
 
 def hash_opaque_token(value: str) -> str:
-    return hashlib.sha256(value.encode("ascii", errors="strict")).hexdigest()
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()

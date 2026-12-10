@@ -1,0 +1,63 @@
+import uuid
+from datetime import datetime
+from typing import Protocol
+
+from app.modules.accounts.domain.entities import (
+    Account,
+    PasswordResetToken,
+    TermsVersion,
+    UserConfiguration,
+    UserSession,
+)
+
+
+class AccountRepository(Protocol):
+    def get(self, user_id: uuid.UUID) -> Account | None: ...
+
+    def get_by_email(self, normalized_email: str) -> Account | None: ...
+
+    def add(self, account: Account) -> None: ...
+
+    def update_password(self, user_id: uuid.UUID, password_hash: str) -> bool: ...
+
+
+class SessionRepository(Protocol):
+    def get_by_refresh_hash(self, token_hash: str, *, for_update: bool = False) -> UserSession | None: ...
+
+    def add(self, session: UserSession) -> None: ...
+
+    def rotate_refresh(
+        self,
+        session_id: uuid.UUID,
+        expected_hash: str,
+        replacement: UserSession,
+        now: datetime,
+    ) -> bool: ...
+
+    def revoke_session(self, session_id: uuid.UUID, now: datetime) -> bool: ...
+
+    def revoke_family(self, family_id: uuid.UUID, now: datetime) -> int: ...
+
+    def revoke_user_sessions(self, user_id: uuid.UUID, now: datetime) -> int: ...
+
+    def is_active(self, session_id: uuid.UUID, user_id: uuid.UUID, now: datetime) -> bool: ...
+
+
+class PasswordResetRepository(Protocol):
+    def get_by_hash(self, token_hash: str, *, for_update: bool = False) -> PasswordResetToken | None: ...
+
+    def add(self, token: PasswordResetToken) -> None: ...
+
+    def mark_used(self, token_id: uuid.UUID, now: datetime) -> bool: ...
+
+
+class TermsRepository(Protocol):
+    def get_version(self, version: str) -> TermsVersion | None: ...
+
+    def record_acceptance(self, user_id: uuid.UUID, version: str, accepted_at: datetime) -> None: ...
+
+
+class ConfigurationRepository(Protocol):
+    def create_initial(self, user_id: uuid.UUID, time_zone: str) -> UserConfiguration: ...
+
+    def get(self, user_id: uuid.UUID) -> UserConfiguration | None: ...
