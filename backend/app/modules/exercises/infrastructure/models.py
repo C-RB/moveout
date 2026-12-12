@@ -85,17 +85,3 @@ preference_context = Table(
     Column("ejercicio_id", primary_key=True, type_=PreferenceRow.ejercicio_id.type),
     Column("contexto_id", primary_key=True, type_=PreferenceRow.usuario_id.type),
 )
-
-# De otro módulo: solo lectura.
-context_table = Table(
-    "contexto",
-    Base.metadata,
-    Column("contexto_id", primary_key=True, type_=PreferenceRow.usuario_id.type),
-    Column("usuario_id", type_=PreferenceRow.usuario_id.type),
-)
-context_activity_table = Table(
-    "contexto_tipo_actividad",
-    Base.metadata,
-    Column("contexto_id", primary_key=True, type_=PreferenceRow.usuario_id.type),
-    Column("tipo_actividad", String, primary_key=True),
-)
