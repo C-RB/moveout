@@ -146,6 +146,10 @@ dispositivo.
 
 ## Pruebas
 
+- Toda funcionalidad implementada debe traer sus tests correspondientes: no se entrega código nuevo
+  sin cobertura que lo respalde.
+- Antes de commitear, todos los tests deben pasar. Un cambio con tests en rojo no se commitea.
+
 - Backend con `pytest` en `backend/tests/`. Son pruebas de integración con `TestClient` contra una
   base `moveout_test` que se crea y se migra sola (ver `conftest.py`).
 - Los nombres de las pruebas van en español y describen el comportamiento:
