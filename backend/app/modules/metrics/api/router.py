@@ -10,6 +10,8 @@ from app.modules.metrics.api.schemas import (
     MetricsOut,
     MetricsResponse,
     MetricsSummaryOut,
+    PilotIndicatorsOut,
+    PilotIndicatorsResponse,
     WeeklySummaryOut,
     WeeklySummaryResponse,
 )
@@ -49,3 +51,18 @@ def get_weekly_summary(
 ):
     validate_monday(week_start)
     return WeeklySummaryResponse(data=WeeklySummaryOut.from_summary(service.weekly_summary(user_id, week_start)))
+
+
+@router.get("/metrics/pilot-indicators", response_model=PilotIndicatorsResponse)
+def get_pilot_indicators(
+    started_from: FromQuery,
+    started_before: ToQuery,
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: MetricsService = Depends(get_metrics_service),
+):
+    validate_range(started_from, started_before)
+    return PilotIndicatorsResponse(
+        data=PilotIndicatorsOut.from_indicators(
+            service.pilot_indicators(user_id, started_from, started_before)
+        )
+    )

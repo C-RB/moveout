@@ -3,12 +3,14 @@ from datetime import date, datetime, time
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.metrics.domain.entities import (
+    AppMetrics,
     DailyMetric,
     Day,
     Extensions,
     Metrics,
     MetricsGroup,
     Period,
+    PilotIndicators,
     WeeklySummary,
 )
 
@@ -153,3 +155,68 @@ class WeeklySummaryOut(BaseModel):
 
 class WeeklySummaryResponse(BaseModel):
     data: WeeklySummaryOut
+
+
+class AppDayMetricOut(BaseModel):
+    logical_day: date
+    usage_seconds: int
+    openings: int
+    coverage: str
+
+
+class AppMetricsOut(BaseModel):
+    app_package: str
+    days: list[AppDayMetricOut]
+    mean_session_seconds: float | None
+
+    @classmethod
+    def from_app(cls, app: AppMetrics) -> "AppMetricsOut":
+        return cls(
+            app_package=app.app_package,
+            days=[
+                AppDayMetricOut(
+                    logical_day=day.logical_day,
+                    usage_seconds=day.usage_seconds,
+                    openings=day.openings,
+                    coverage=day.coverage,
+                )
+                for day in app.days
+            ],
+            mean_session_seconds=app.mean_session_seconds,
+        )
+
+
+class PilotIndicatorsOut(BaseModel):
+    period: PeriodOut
+    by_app: list[AppMetricsOut]
+    adherence_rate: float | None
+    ignored: int
+    cancelled: int
+    postponements: int
+    temporary_limits: int
+    roulette_spins: int
+    extensions: ExtensionsOut
+    retention_2_weeks: bool | None
+    retention_4_weeks: bool | None
+    coverage: str
+
+    @classmethod
+    def from_indicators(cls, indicators: PilotIndicators) -> "PilotIndicatorsOut":
+        return cls(
+            period=PeriodOut.from_period(indicators.period),
+            by_app=[AppMetricsOut.from_app(app) for app in indicators.by_app],
+            adherence_rate=indicators.adherence_rate,
+            ignored=indicators.ignored,
+            cancelled=indicators.cancelled,
+            postponements=indicators.postponements,
+            temporary_limits=indicators.temporary_limits,
+            roulette_spins=indicators.roulette_spins,
+            extensions=ExtensionsOut.from_extensions(indicators.extensions),
+            retention_2_weeks=indicators.retention_2_weeks,
+            retention_4_weeks=indicators.retention_4_weeks,
+            coverage=indicators.coverage,
+        )
+
+
+class PilotIndicatorsResponse(BaseModel):
+    data: PilotIndicatorsOut

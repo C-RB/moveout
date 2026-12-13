@@ -5,12 +5,15 @@ from zoneinfo import ZoneInfo
 
 from app.modules.metrics.domain.clock import day_bounds, logical_day_of
 from app.modules.metrics.domain.entities import (
+    AppDayMetric,
+    AppMetrics,
     DailyMetric,
     Day,
     Extensions,
     Metrics,
     MetricsGroup,
     Period,
+    PilotIndicators,
     SourceBreakdown,
     WeeklySummary,
 )
@@ -108,6 +111,53 @@ class MetricsService:
             previous_week_average_daily_seconds=previous_average,
             change_percent=change_percent,
             reason=reason,
+        )
+
+    # ------------------------------------------------------ #43 pilot-indicators
+
+    def pilot_indicators(self, user_id: uuid.UUID, start: datetime, end: datetime) -> PilotIndicators:
+        zone_name, reset_time = self._repo.timezone_config(user_id)
+        zone = ZoneInfo(zone_name)
+        collected = self._collect(user_id, start, end)
+
+        by_app = []
+        for app in sorted({row.app_package for row in collected.usage}):
+            usage = [row for row in collected.usage if row.app_package == app]
+            by_day: dict[date, list[UsageRow]] = {}
+            for row in usage:
+                by_day.setdefault(logical_day_of(row.occurred_at, zone, reset_time), []).append(row)
+            days = []
+            for day, rows in sorted(by_day.items()):
+                ds, de = day_bounds(day, zone, reset_time)
+                days.append(
+                    AppDayMetric(
+                        logical_day=day,
+                        usage_seconds=sum(row.usage_seconds for row in rows),
+                        openings=sum(row.openings for row in rows),
+                        coverage=self._coverage_overlapping(collected.coverage, ds, de),
+                    )
+                )
+            mean_session = (
+                round(sum(row.session_seconds for row in usage) / len(usage), 2) if usage else None
+            )
+            by_app.append(AppMetrics(app_package=app, days=days, mean_session_seconds=mean_session))
+
+        proposed = len(collected.interventions)
+        completed = len(collected.movement)
+        return PilotIndicators(
+            period=Period(start, end, zone_name),
+            by_app=by_app,
+            adherence_rate=round(completed / proposed * 100, 2) if proposed else None,
+            ignored=sum(1 for row in collected.interventions if row.state == "IGNORED"),
+            cancelled=sum(1 for row in collected.interventions if row.state == "CANCELLED"),
+            postponements=sum(row.postponements for row in collected.interventions),
+            temporary_limits=sum(1 for row in collected.interventions if row.state == "LIMITED"),
+            roulette_spins=self._repo.roulette_spins(user_id, start, end),
+            extensions=self._extensions(collected.extensions),
+            # La retención exige definir la cohorte de referencia; pendiente del piloto.
+            retention_2_weeks=None,
+            retention_4_weeks=None,
+            coverage=self._coverage(collected.coverage),
         )
 
     # ------------------------------------------------------------------ helpers

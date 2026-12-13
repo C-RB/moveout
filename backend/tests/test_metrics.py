@@ -9,6 +9,7 @@ from app.main import app
 
 URL = "/api/v1/metrics"
 WEEKLY = "/api/v1/metrics/weekly-summary"
+PILOT = "/api/v1/metrics/pilot-indicators"
 
 
 def utc(day: int, hour: int) -> str:
@@ -218,6 +219,25 @@ def test_resumen_semanal_rechaza_no_lunes(client):
     assert client.get(WEEKLY, params={"week_start": "2026-10-06"}).status_code == 422
 
 
+def test_indicadores_del_piloto(client, user_id):
+    seed_timezone(user_id)
+    seed_usage(user_id, at=utc(9, 12), app="com.app.a", seconds=600, openings=2)
+    seed_usage(user_id, at=utc(9, 13), app="com.app.a", seconds=300, openings=1)
+    seed_intervention(user_id, at=utc(9, 12), state="IGNORED")
+    seed_intervention(user_id, at=utc(9, 13), state="CANCELLED", postponements=1)
+
+    response = client.get(PILOT, params={"from": utc(9, 0), "to": utc(10, 0)})
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["by_app"][0]["app_package"] == "com.app.a"
+    assert data["by_app"][0]["mean_session_seconds"] == 450.0
+    assert data["ignored"] == 1
+    assert data["cancelled"] == 1
+    assert data["postponements"] == 1
+    assert data["roulette_spins"] == 0
+
+
 def test_exige_autenticacion_en_metrics():
     anonymous = TestClient(app)
 
@@ -228,3 +248,9 @@ def test_exige_autenticacion_en_semanal():
     anonymous = TestClient(app)
 
     assert anonymous.get(WEEKLY, params={"week_start": "2026-10-05"}).status_code == 401
+
+
+def test_exige_autenticacion_en_piloto():
+    anonymous = TestClient(app)
+
+    assert anonymous.get(PILOT, params={"from": utc(9, 0), "to": utc(10, 0)}).status_code == 401
