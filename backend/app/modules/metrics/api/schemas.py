@@ -1,8 +1,16 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.metrics.domain.entities import Extensions, Metrics, MetricsGroup, Period
+from app.modules.metrics.domain.entities import (
+    DailyMetric,
+    Day,
+    Extensions,
+    Metrics,
+    MetricsGroup,
+    Period,
+    WeeklySummary,
+)
 
 
 class PeriodOut(BaseModel):
@@ -87,3 +95,61 @@ class MetricsSummaryOut(BaseModel):
 
 class MetricsResponse(BaseModel):
     data: MetricsSummaryOut
+
+
+class DayOut(BaseModel):
+    logical_day: date
+    starts_at: datetime
+    ends_at: datetime
+    time_zone: str
+    reset_time: time
+
+    @classmethod
+    def from_day(cls, day: Day) -> "DayOut":
+        return cls(
+            logical_day=day.logical_day,
+            starts_at=day.starts_at,
+            ends_at=day.ends_at,
+            time_zone=day.time_zone,
+            reset_time=day.reset_time,
+        )
+
+
+class DailyMetricOut(BaseModel):
+    day: DayOut
+    screen_seconds: int
+    movement_minutes: float
+    coverage: str
+
+    @classmethod
+    def from_daily(cls, daily: DailyMetric) -> "DailyMetricOut":
+        return cls(
+            day=DayOut.from_day(daily.day),
+            screen_seconds=daily.screen_seconds,
+            movement_minutes=daily.movement_minutes,
+            coverage=daily.coverage,
+        )
+
+
+class WeeklySummaryOut(BaseModel):
+    period: PeriodOut
+    average_daily_seconds: float
+    days: list[DailyMetricOut]
+    previous_week_average_daily_seconds: float | None
+    change_percent: float | None
+    reason: str | None
+
+    @classmethod
+    def from_summary(cls, summary: WeeklySummary) -> "WeeklySummaryOut":
+        return cls(
+            period=PeriodOut.from_period(summary.period),
+            average_daily_seconds=summary.average_daily_seconds,
+            days=[DailyMetricOut.from_daily(day) for day in summary.days],
+            previous_week_average_daily_seconds=summary.previous_week_average_daily_seconds,
+            change_percent=summary.change_percent,
+            reason=summary.reason,
+        )
+
+
+class WeeklySummaryResponse(BaseModel):
+    data: WeeklySummaryOut

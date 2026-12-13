@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 URL = "/api/v1/metrics"
+WEEKLY = "/api/v1/metrics/weekly-summary"
 
 
 def utc(day: int, hour: int) -> str:
@@ -194,7 +195,36 @@ def test_rechaza_rango_mayor_a_180_dias(client):
     assert client.get(URL, params=params).status_code == 422
 
 
+def test_resumen_semanal(client, user_id):
+    seed_timezone(user_id)
+    for day in range(5, 12):  # 5..11 de octubre
+        seed_usage(user_id, at=utc(day, 12), seconds=600)
+
+    response = client.get(WEEKLY, params={"week_start": "2026-10-05"})
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [item["day"]["logical_day"] for item in data["days"]] == [
+        "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08",
+        "2026-10-09", "2026-10-10", "2026-10-11",
+    ]
+    assert data["average_daily_seconds"] == 600.0
+    assert data["previous_week_average_daily_seconds"] is None
+    assert data["change_percent"] is None
+    assert data["reason"] == "NO_BASELINE"
+
+
+def test_resumen_semanal_rechaza_no_lunes(client):
+    assert client.get(WEEKLY, params={"week_start": "2026-10-06"}).status_code == 422
+
+
 def test_exige_autenticacion_en_metrics():
     anonymous = TestClient(app)
 
     assert anonymous.get(URL, params={"from": utc(9, 0), "to": utc(10, 0)}).status_code == 401
+
+
+def test_exige_autenticacion_en_semanal():
+    anonymous = TestClient(app)
+
+    assert anonymous.get(WEEKLY, params={"week_start": "2026-10-05"}).status_code == 401

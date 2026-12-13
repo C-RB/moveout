@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -9,8 +10,10 @@ from app.modules.metrics.api.schemas import (
     MetricsOut,
     MetricsResponse,
     MetricsSummaryOut,
+    WeeklySummaryOut,
+    WeeklySummaryResponse,
 )
-from app.modules.metrics.application.metrics_service import MetricsService, validate_range
+from app.modules.metrics.application.metrics_service import MetricsService, validate_monday, validate_range
 from app.shared.auth import current_user_id
 from app.shared.schemas import Instant
 
@@ -36,3 +39,13 @@ def get_metrics(
             groups=[MetricsGroupOut.from_group(group) for group in groups],
         )
     )
+
+
+@router.get("/metrics/weekly-summary", response_model=WeeklySummaryResponse)
+def get_weekly_summary(
+    week_start: date,
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: MetricsService = Depends(get_metrics_service),
+):
+    validate_monday(week_start)
+    return WeeklySummaryResponse(data=WeeklySummaryOut.from_summary(service.weekly_summary(user_id, week_start)))

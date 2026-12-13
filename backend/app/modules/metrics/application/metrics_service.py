@@ -5,11 +5,14 @@ from zoneinfo import ZoneInfo
 
 from app.modules.metrics.domain.clock import day_bounds, logical_day_of
 from app.modules.metrics.domain.entities import (
+    DailyMetric,
+    Day,
     Extensions,
     Metrics,
     MetricsGroup,
     Period,
     SourceBreakdown,
+    WeeklySummary,
 )
 from app.modules.metrics.domain.repositories import (
     CoverageRow,
@@ -68,6 +71,44 @@ class MetricsService:
         else:
             groups = []
         return summary, groups
+
+    # --------------------------------------------------------- #42 weekly-summary
+
+    def weekly_summary(self, user_id: uuid.UUID, week_start: date) -> WeeklySummary:
+        zone_name, reset_time = self._repo.timezone_config(user_id)
+        zone = ZoneInfo(zone_name)
+        week_start_at, _ = day_bounds(week_start, zone, reset_time)
+        _, week_end_at = day_bounds(week_start + timedelta(days=7), zone, reset_time)
+
+        collected = self._collect(user_id, week_start_at, week_end_at)
+        days = []
+        for offset in range(7):
+            day = week_start + timedelta(days=offset)
+            ds, de = day_bounds(day, zone, reset_time)
+            rows = self._filter(collected, ds, de)
+            days.append(
+                DailyMetric(
+                    day=Day(day, ds, de, zone_name, reset_time),
+                    screen_seconds=sum(row.usage_seconds for row in rows.usage),
+                    movement_minutes=round(sum(row.active_seconds for row in rows.movement) / 60, 2),
+                    coverage=self._coverage(rows.coverage),
+                )
+            )
+
+        average = round(sum(day.screen_seconds for day in days) / 7, 2)
+
+        previous_start, _ = day_bounds(week_start - timedelta(days=7), zone, reset_time)
+        previous = self._collect(user_id, previous_start, week_start_at)
+        previous_average, change_percent, reason = self._baseline(average, previous.usage)
+
+        return WeeklySummary(
+            period=Period(week_start_at, week_end_at, zone_name),
+            average_daily_seconds=average,
+            days=days,
+            previous_week_average_daily_seconds=previous_average,
+            change_percent=change_percent,
+            reason=reason,
+        )
 
     # ------------------------------------------------------------------ helpers
 
@@ -164,9 +205,23 @@ class MetricsService:
             day += timedelta(days=1)
         return result
 
+    def _baseline(self, current_average: float, previous_usage: list[UsageRow]) -> tuple[float | None, float | None, str | None]:
+        if not previous_usage:
+            return None, None, "NO_BASELINE"
+        previous_average = round(sum(row.usage_seconds for row in previous_usage) / 7, 2)
+        if previous_average == 0:
+            return 0.0, None, "BASELINE_ZERO"
+        change = round((current_average - previous_average) / previous_average * 100, 2)
+        return previous_average, change, None
+
 
 def validate_range(start: datetime, end: datetime) -> None:
     if end <= start:
         raise ApiError(422, "VALIDATION_ERROR", [{"field": "to", "issue": "must_be_after_from"}])
     if end - start > timedelta(days=MAX_RANGE_DAYS):
         raise ApiError(422, "VALIDATION_ERROR", [{"field": "to", "issue": "range_too_large"}])
+
+
+def validate_monday(week_start: date) -> None:
+    if week_start.weekday() != 0:
+        raise ApiError(422, "VALIDATION_ERROR", [{"field": "week_start", "issue": "not_monday"}])
