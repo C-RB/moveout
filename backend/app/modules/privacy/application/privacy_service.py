@@ -35,6 +35,12 @@ class PrivacyService:
         self._commit()
         return self._requests.get(user_id, request.id)
 
+    def get(self, user_id: uuid.UUID, request_id: uuid.UUID) -> PrivacyRequest:
+        request = self._requests.get(user_id, request_id)
+        if request is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND")
+        return request
+
     def _find_previous(
         self, user_id: uuid.UUID, operation_id: uuid.UUID, values: PrivacyRequestValues
     ) -> PrivacyRequest | None:

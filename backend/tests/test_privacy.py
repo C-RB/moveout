@@ -1,6 +1,7 @@
 import uuid
 
 import pytest
+from conftest import client_for, create_user
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -92,7 +93,29 @@ def test_rechaza_las_solicitudes_invalidas(client, changes):
     assert stored_requests() == 0
 
 
+def test_consulta_la_solicitud_propia(client):
+    request_id = client.post(URL, json=body()).json()["data"]["id"]
+
+    response = client.get(f"{URL}/{request_id}")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["id"] == request_id
+
+
+def test_la_solicitud_ajena_o_inexistente_es_404(client):
+    foreign = client_for(create_user()).post(URL, json=body()).json()["data"]["id"]
+
+    for request_id in (foreign, str(uuid.uuid4())):
+        assert client.get(f"{URL}/{request_id}").status_code == 404
+
+
 def test_exige_autenticacion_al_crear():
     anonymous = TestClient(app)
 
     assert anonymous.post(URL, json=body()).status_code == 401
+
+
+def test_exige_autenticacion_al_consultar():
+    anonymous = TestClient(app)
+
+    assert anonymous.get(f"{URL}/{uuid.uuid4()}").status_code == 401
