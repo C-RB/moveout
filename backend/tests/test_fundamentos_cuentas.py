@@ -165,6 +165,8 @@ def test_jwt_rechaza_fecha_de_emision_sin_zona_horaria():
         ("argon2_parallelism", 5),
         ("default_time_zone", "Not/A_Zone"),
         ("jwt_algorithm", "HS512"),
+        ("auth_register_limit", 0),
+        ("current_terms_version", "x" * 21),
     ],
 )
 def test_configuracion_rechaza_valores_fuera_de_politica(campo: str, valor):
