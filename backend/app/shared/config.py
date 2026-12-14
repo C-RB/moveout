@@ -1,7 +1,7 @@
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -18,6 +18,22 @@ class Settings(BaseSettings):
     auth_register_window_seconds: int = Field(default=900, ge=1, le=86_400)
     auth_login_limit: int = Field(default=10, ge=1, le=100)
     auth_login_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    auth_password_forgot_limit: int = Field(default=3, ge=1, le=100)
+    auth_password_forgot_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    auth_password_reset_limit: int = Field(default=5, ge=1, le=100)
+    auth_password_reset_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    auth_refresh_limit: int = Field(default=20, ge=1, le=100)
+    auth_refresh_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    auth_logout_limit: int = Field(default=20, ge=1, le=100)
+    auth_logout_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65_535)
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_ssl: bool = False
+    smtp_starttls: bool = True
+    smtp_timeout_seconds: int = Field(default=10, ge=1, le=60)
     argon2_memory_cost_kib: int = Field(default=19_456, ge=19_456, le=262_144)
     argon2_time_cost: int = Field(default=2, ge=2, le=6)
     argon2_parallelism: int = Field(default=1, ge=1, le=4)
@@ -45,6 +61,14 @@ class Settings(BaseSettings):
         if len(version) > 20:
             raise ValueError("CURRENT_TERMS_VERSION no puede superar 20 caracteres")
         return version
+
+    @model_validator(mode="after")
+    def smtp_credentials_are_complete(self):
+        if bool(self.smtp_username) != bool(self.smtp_password):
+            raise ValueError("SMTP_USERNAME y SMTP_PASSWORD deben configurarse juntos")
+        if self.smtp_use_ssl and self.smtp_starttls:
+            raise ValueError("SMTP_USE_SSL y SMTP_STARTTLS no pueden activarse juntos")
+        return self
 
 
 settings = Settings()  # type: ignore[call-arg]
