@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 
 from argon2 import PasswordHasher
@@ -9,7 +8,7 @@ from app.modules.accounts.domain.policies import (
     normalizar_contrasena,
     validar_nueva_contrasena,
 )
-from app.modules.accounts.domain.security import OpaqueToken
+from app.modules.accounts.domain.security import OpaqueToken, hash_opaque_token
 from app.shared.config import Settings, settings
 
 
@@ -55,7 +54,3 @@ class OpaqueTokenGenerator:
     def generate(self) -> OpaqueToken:
         value = secrets.token_urlsafe(32)
         return OpaqueToken(value=value, digest=hash_opaque_token(value))
-
-
-def hash_opaque_token(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()

@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,3 +34,14 @@ class AccessTokenIssuer(Protocol):
         session_id: uuid.UUID,
         now: datetime | None = None,
     ) -> IssuedAccessToken: ...
+
+
+class PasswordResetEmailSender(Protocol):
+    @property
+    def disponible(self) -> bool: ...
+
+    def enviar_restablecimiento(self, correo: str, token: str) -> None: ...
+
+
+def hash_opaque_token(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()

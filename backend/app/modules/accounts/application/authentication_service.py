@@ -122,7 +122,7 @@ class AuthenticationService:
 
     def iniciar_sesion(self, correo: str, contrasena: str) -> AuthenticatedAccount:
         correo_normalizado = normalizar_correo(correo)
-        cuenta = self._accounts.get_by_email(correo_normalizado)
+        cuenta = self._accounts.get_by_email(correo_normalizado, for_update=True)
         hash_verificado = cuenta.password_hash if cuenta is not None else self._dummy_password_hash
 
         try:

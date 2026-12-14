@@ -63,14 +63,22 @@ class SqlAccountRepository:
     def __init__(self, session: Session):
         self._session = session
 
-    def get(self, user_id: uuid.UUID) -> Account | None:
-        row = self._session.get(AccountRow, user_id, populate_existing=True)
+    def get(self, user_id: uuid.UUID, *, for_update: bool = False) -> Account | None:
+        query = select(AccountRow).where(AccountRow.user_id == user_id)
+        if for_update:
+            query = query.with_for_update()
+        row = self._session.scalars(
+            query.execution_options(populate_existing=True)
+        ).first()
         return _cuenta_to_entity(row) if row else None
 
-    def get_by_email(self, normalized_email: str) -> Account | None:
-        row = self._session.scalars(
-            select(AccountRow).where(AccountRow.email == normalized_email)
-        ).first()
+    def get_by_email(
+        self, normalized_email: str, *, for_update: bool = False
+    ) -> Account | None:
+        query = select(AccountRow).where(AccountRow.email == normalized_email)
+        if for_update:
+            query = query.with_for_update()
+        row = self._session.scalars(query.execution_options(populate_existing=True)).first()
         return _cuenta_to_entity(row) if row else None
 
     def add(self, account: Account) -> Account:
@@ -200,7 +208,7 @@ class SqlPasswordResetRepository:
         query = select(PasswordResetTokenRow).where(PasswordResetTokenRow.token_hash == token_hash)
         if for_update:
             query = query.with_for_update()
-        row = self._session.scalars(query).first()
+        row = self._session.scalars(query.execution_options(populate_existing=True)).first()
         return _token_restablecimiento_to_entity(row) if row else None
 
     def add(self, token: PasswordResetToken) -> None:
@@ -227,6 +235,17 @@ class SqlPasswordResetRepository:
             .values(used_at=now)
         )
         return result.rowcount == 1
+
+    def invalidate_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
+        result = self._session.execute(
+            update(PasswordResetTokenRow)
+            .where(
+                PasswordResetTokenRow.user_id == user_id,
+                PasswordResetTokenRow.used_at.is_(None),
+            )
+            .values(used_at=now)
+        )
+        return result.rowcount or 0
 
 
 class SqlTermsRepository:
