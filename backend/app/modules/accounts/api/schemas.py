@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.modules.accounts.application.authentication_service import AuthenticatedAccount
+from app.modules.accounts.application.session_service import RotatedCredentials
 from app.modules.accounts.domain.policies import (
     normalizar_contrasena,
     normalizar_nombre,
@@ -108,3 +109,71 @@ class AuthResponse(BaseModel):
                 ),
             )
         )
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str = Field(min_length=32, max_length=512)
+
+
+class LogoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str = Field(min_length=32, max_length=512)
+
+
+class TokenPairResponse(BaseModel):
+    data: TokenPairOut
+
+    @classmethod
+    def desde_credenciales(cls, credenciales: RotatedCredentials) -> "TokenPairResponse":
+        return cls(
+            data=TokenPairOut(
+                access_token=credenciales.access_token,
+                expires_in=credenciales.expires_in,
+                refresh_token=credenciales.refresh_token,
+                refresh_expires_at=credenciales.refresh_expires_at,
+            )
+        )
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def correo_respeta_limite_de_almacenamiento(cls, correo: EmailStr) -> str:
+        normalizado = str(correo).strip()
+        if len(normalizado) > 254:
+            raise ValueError("El correo no puede superar 254 caracteres")
+        return normalizado
+
+
+class ForgotPasswordData(BaseModel):
+    status: Literal["REQUEST_ACCEPTED"]
+
+
+class ForgotPasswordResponse(BaseModel):
+    data: ForgotPasswordData
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reset_token: str = Field(min_length=32, max_length=512)
+    password: str = Field(min_length=15, max_length=128)
+    password_confirmation: str = Field(min_length=15, max_length=128)
+
+    @field_validator("password", "password_confirmation", mode="before")
+    @classmethod
+    def contrasena_se_normaliza_antes_de_validar_longitud(cls, contrasena: str) -> str:
+        return normalizar_contrasena(contrasena)
+
+    @model_validator(mode="after")
+    def confirmacion_de_contrasena_coincide(self):
+        if self.password != self.password_confirmation:
+            raise ValueError("La confirmación de contraseña no coincide")
+        return self

@@ -4,7 +4,10 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.application.authentication_service import AuthenticationService
+from app.modules.accounts.application.password_reset_service import PasswordResetService
+from app.modules.accounts.application.session_service import SessionService
 from app.modules.accounts.infrastructure.crypto import Argon2PasswordHasher, OpaqueTokenGenerator
+from app.modules.accounts.infrastructure.email import SmtpPasswordResetEmailSender
 from app.modules.accounts.infrastructure.repositories import (
     SqlAccountRepository,
     SqlConfigurationRepository,
@@ -76,6 +79,38 @@ def get_authentication_service(
         current_terms_version=settings.current_terms_version,
         default_time_zone=settings.default_time_zone,
         refresh_token_ttl_days=settings.refresh_token_ttl_days,
+        commit=session.commit,
+        rollback=session.rollback,
+    )
+
+
+def get_session_service(session: Session = Depends(get_session)) -> SessionService:
+    return SessionService(
+        sessions=SqlSessionRepository(session),
+        token_generator=get_opaque_token_generator(),
+        access_token_issuer=get_access_token_issuer(),
+        refresh_token_ttl_days=settings.refresh_token_ttl_days,
+        commit=session.commit,
+        rollback=session.rollback,
+    )
+
+
+def get_password_reset_email_sender() -> SmtpPasswordResetEmailSender:
+    return SmtpPasswordResetEmailSender(settings)
+
+
+def get_password_reset_service(
+    session: Session = Depends(get_session),
+    email_sender: SmtpPasswordResetEmailSender = Depends(get_password_reset_email_sender),
+) -> PasswordResetService:
+    return PasswordResetService(
+        accounts=SqlAccountRepository(session),
+        reset_tokens=SqlPasswordResetRepository(session),
+        sessions=SqlSessionRepository(session),
+        password_hasher=get_password_hasher(),
+        token_generator=get_opaque_token_generator(),
+        email_sender=email_sender,
+        token_ttl_minutes=settings.password_reset_token_ttl_minutes,
         commit=session.commit,
         rollback=session.rollback,
     )
