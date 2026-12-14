@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AwareDatetime, BaseModel, BeforeValidator
 
@@ -15,6 +15,17 @@ def _require_utc_text(value: object) -> object:
 
 # El contrato no admite marcas numéricas ni otras zonas horarias.
 Instant = Annotated[AwareDatetime, BeforeValidator(_require_utc_text)]
+
+
+class ApiErrorOut(BaseModel):
+    code: str
+    message: str
+    details: list[dict[str, Any]]
+    request_id: str
+
+
+class ErrorResponse(BaseModel):
+    error: ApiErrorOut
 
 
 class PaginationOut(BaseModel):
