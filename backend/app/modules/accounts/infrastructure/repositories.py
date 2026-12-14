@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.domain.entities import (
@@ -11,6 +12,7 @@ from app.modules.accounts.domain.entities import (
     UserConfiguration,
     UserSession,
 )
+from app.modules.accounts.domain.policies import CorreoYaRegistradoError
 from app.modules.accounts.infrastructure.models import (
     AccountRow,
     ConfigurationRow,
@@ -71,16 +73,22 @@ class SqlAccountRepository:
         ).first()
         return _cuenta_to_entity(row) if row else None
 
-    def add(self, account: Account) -> None:
-        self._session.add(
-            AccountRow(
-                user_id=account.id,
-                email=account.email,
-                password_hash=account.password_hash,
-                name=account.name,
-            )
+    def add(self, account: Account) -> Account:
+        row = AccountRow(
+            user_id=account.id,
+            email=account.email,
+            password_hash=account.password_hash,
+            name=account.name,
         )
-        self._session.flush()
+        self._session.add(row)
+        try:
+            self._session.flush()
+        except IntegrityError as error:
+            restriccion = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if restriccion == "usuario_email_key":
+                raise CorreoYaRegistradoError from error
+            raise
+        return _cuenta_to_entity(row)
 
     def update_password(self, user_id: uuid.UUID, password_hash: str) -> bool:
         result = self._session.execute(
@@ -111,6 +119,7 @@ class SqlSessionRepository:
                 user_id=session.user_id,
                 family_id=session.family_id,
                 refresh_token_hash=session.refresh_token_hash,
+                created_at=session.created_at,
                 expires_at=session.expires_at,
                 revoked_at=session.revoked_at,
             )

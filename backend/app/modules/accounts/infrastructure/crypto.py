@@ -1,6 +1,5 @@
 import hashlib
 import secrets
-from dataclasses import dataclass
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -10,6 +9,7 @@ from app.modules.accounts.domain.policies import (
     normalizar_contrasena,
     validar_nueva_contrasena,
 )
+from app.modules.accounts.domain.security import OpaqueToken
 from app.shared.config import Settings, settings
 
 
@@ -47,12 +47,6 @@ class Argon2PasswordHasher:
             return self._hasher.check_needs_rehash(encoded_hash)
         except InvalidHashError as error:
             raise PasswordHashError("Hash de contraseña persistido inválido") from error
-
-
-@dataclass(frozen=True)
-class OpaqueToken:
-    value: str
-    digest: str
 
 
 class OpaqueTokenGenerator:

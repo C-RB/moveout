@@ -1,16 +1,10 @@
 import uuid
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import jwt
 
 from app.shared.config import Settings, settings
-
-
-@dataclass(frozen=True)
-class IssuedAccessToken:
-    value: str
-    expires_in: int
+from app.modules.accounts.domain.security import IssuedAccessToken
 
 
 class JwtAccessTokenIssuer:

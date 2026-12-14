@@ -8,6 +8,10 @@ class PasswordPolicyError(ValueError):
     """La contraseña no cumple la política de alta/cambio."""
 
 
+class CorreoYaRegistradoError(Exception):
+    """La restricción única impide registrar un correo existente."""
+
+
 def normalizar_contrasena(contrasena: str) -> str:
     return unicodedata.normalize("NFC", contrasena)
 
