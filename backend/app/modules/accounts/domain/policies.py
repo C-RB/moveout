@@ -1,36 +1,36 @@
 import unicodedata
 
-MIN_PASSWORD_CODEPOINTS = 15
-MAX_PASSWORD_CODEPOINTS = 128
+MIN_PUNTOS_CODIGO_CONTRASENA = 15
+MAX_PUNTOS_CODIGO_CONTRASENA = 128
 
 
 class PasswordPolicyError(ValueError):
     """La contraseña no cumple la política de alta/cambio."""
 
 
-def normalize_password(password: str) -> str:
-    return unicodedata.normalize("NFC", password)
+def normalizar_contrasena(contrasena: str) -> str:
+    return unicodedata.normalize("NFC", contrasena)
 
 
-def validate_new_password(password: str) -> str:
-    normalized = normalize_password(password)
-    length = len(normalized)
-    if not MIN_PASSWORD_CODEPOINTS <= length <= MAX_PASSWORD_CODEPOINTS:
+def validar_nueva_contrasena(contrasena: str) -> str:
+    normalizada = normalizar_contrasena(contrasena)
+    longitud = len(normalizada)
+    if not MIN_PUNTOS_CODIGO_CONTRASENA <= longitud <= MAX_PUNTOS_CODIGO_CONTRASENA:
         raise PasswordPolicyError(
-            f"La contraseña debe tener entre {MIN_PASSWORD_CODEPOINTS} y "
-            f"{MAX_PASSWORD_CODEPOINTS} caracteres"
+            f"La contraseña debe tener entre {MIN_PUNTOS_CODIGO_CONTRASENA} y "
+            f"{MAX_PUNTOS_CODIGO_CONTRASENA} caracteres"
         )
-    return normalized
+    return normalizada
 
 
-def normalize_email(email: str) -> str:
-    return email.strip().lower()
+def normalizar_correo(correo: str) -> str:
+    return correo.strip().lower()
 
 
-def normalize_name(name: str | None) -> str | None:
-    if name is None:
+def normalizar_nombre(nombre: str | None) -> str | None:
+    if nombre is None:
         return None
-    normalized = name.strip()
-    if not 1 <= len(normalized) <= 100:
+    normalizado = nombre.strip()
+    if not 1 <= len(normalizado) <= 100:
         raise ValueError("El nombre debe tener entre 1 y 100 caracteres")
-    return normalized
+    return normalizado

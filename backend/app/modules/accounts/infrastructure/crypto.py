@@ -6,7 +6,10 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from argon2.low_level import Type
 
-from app.modules.accounts.domain.policies import normalize_password, validate_new_password
+from app.modules.accounts.domain.policies import (
+    normalizar_contrasena,
+    validar_nueva_contrasena,
+)
 from app.shared.config import Settings, settings
 
 
@@ -26,14 +29,14 @@ class Argon2PasswordHasher:
         )
 
     def hash(self, password: str) -> str:
-        return self._hasher.hash(validate_new_password(password))
+        return self._hasher.hash(validar_nueva_contrasena(password))
 
     def verify(self, encoded_hash: str, password: str) -> bool:
-        normalized = normalize_password(password)
-        if len(normalized) > 128:
+        normalizada = normalizar_contrasena(password)
+        if len(normalizada) > 128:
             return False
         try:
-            return self._hasher.verify(encoded_hash, normalized)
+            return self._hasher.verify(encoded_hash, normalizada)
         except VerifyMismatchError:
             return False
         except InvalidHashError as error:

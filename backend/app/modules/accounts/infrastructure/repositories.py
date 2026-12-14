@@ -22,7 +22,7 @@ from app.modules.accounts.infrastructure.models import (
 )
 
 
-def _account(row: AccountRow) -> Account:
+def _cuenta_to_entity(row: AccountRow) -> Account:
     return Account(
         id=row.user_id,
         email=row.email,
@@ -34,7 +34,7 @@ def _account(row: AccountRow) -> Account:
     )
 
 
-def _session(row: SessionRow) -> UserSession:
+def _sesion_to_entity(row: SessionRow) -> UserSession:
     return UserSession(
         id=row.session_id,
         user_id=row.user_id,
@@ -46,7 +46,7 @@ def _session(row: SessionRow) -> UserSession:
     )
 
 
-def _reset_token(row: PasswordResetTokenRow) -> PasswordResetToken:
+def _token_restablecimiento_to_entity(row: PasswordResetTokenRow) -> PasswordResetToken:
     return PasswordResetToken(
         id=row.token_id,
         user_id=row.user_id,
@@ -63,13 +63,13 @@ class SqlAccountRepository:
 
     def get(self, user_id: uuid.UUID) -> Account | None:
         row = self._session.get(AccountRow, user_id, populate_existing=True)
-        return _account(row) if row else None
+        return _cuenta_to_entity(row) if row else None
 
     def get_by_email(self, normalized_email: str) -> Account | None:
         row = self._session.scalars(
             select(AccountRow).where(AccountRow.email == normalized_email)
         ).first()
-        return _account(row) if row else None
+        return _cuenta_to_entity(row) if row else None
 
     def add(self, account: Account) -> None:
         self._session.add(
@@ -102,7 +102,7 @@ class SqlSessionRepository:
         if for_update:
             query = query.with_for_update()
         row = self._session.scalars(query).first()
-        return _session(row) if row else None
+        return _sesion_to_entity(row) if row else None
 
     def add(self, session: UserSession) -> None:
         self._session.add(
@@ -192,7 +192,7 @@ class SqlPasswordResetRepository:
         if for_update:
             query = query.with_for_update()
         row = self._session.scalars(query).first()
-        return _reset_token(row) if row else None
+        return _token_restablecimiento_to_entity(row) if row else None
 
     def add(self, token: PasswordResetToken) -> None:
         self._session.add(
