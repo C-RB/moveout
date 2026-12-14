@@ -29,15 +29,6 @@ class PauseRow(Base):
     duracion_estimada_segundos: Mapped[int]
 
 
-class IdempotentOperationRow(Base):
-    __tablename__ = "operacion_idempotente"
-
-    usuario_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    operacion_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    tipo_operacion: Mapped[str]
-    recurso_id: Mapped[uuid.UUID]
-
-
 # De otro módulo: solo lectura.
 intervention_table = Table(
     "intervencion",

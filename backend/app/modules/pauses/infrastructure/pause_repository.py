@@ -5,7 +5,8 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.modules.pauses.domain.entities import FrozenConfiguration, Pause
-from app.modules.pauses.infrastructure.models import IdempotentOperationRow, PauseRow
+from app.modules.pauses.infrastructure.models import PauseRow
+from app.shared.models import IdempotentOperationRow
 
 OPERATION_TYPE = "PAUSE_CREATE"
 
