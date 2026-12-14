@@ -58,7 +58,7 @@
 | #54 | **POST** | /interventions/{id}/delivery-events | Camilo |
 | #55 | **GET** | /pauses | Camilo |
 
-**Estado de implementación backend de Belén:** los contratos #01 (`POST /auth/register`) y #02 (`POST /auth/login`) están implementados. Los contratos #03–#10 se mantienen como especificación acordada y están pendientes de implementación. El OpenAPI de endpoints implementados se limita a las rutas presentes en el código.
+**Estado de implementación backend de Belén:** los contratos #01–#06 están implementados. Los contratos #07–#10 se mantienen como especificación acordada y están pendientes de implementación. El OpenAPI de endpoints implementados se limita a las rutas presentes en el código.
 
 ## Contrato #01 — Implementado en backend
 
@@ -118,7 +118,7 @@
 | **429** | Límite de solicitudes excedido; incluye `Retry-After` en segundos | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Error interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #03 — Pendiente de implementación en backend
+## Contrato #03 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/refresh**
 
@@ -127,26 +127,27 @@
 | **Ruta del Endpoint** | /auth/refresh |
 | **Versión de la API** | v1 |
 | **Método HTTP** | POST |
-| **Descripción** | Rota el refresh token y devuelve credenciales nuevas. |
+| **Descripción** | Consume el refresh token actual, crea una sesión sucesora en la misma familia y devuelve un nuevo par de tokens. |
 | **URL completa** | https://[dominio]/api/v1/auth/refresh |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json |
 | **Cuerpo de solicitud** | {refresh_token:string}. Sin Bearer requerido. |
 | **Autenticación** | Refresh token enviado en cuerpo de solicitud. |
-| **Respuesta / esquema** | 200 {data:TokenPair}. |
-| **Reglas y validaciones** | El refresh token es obligatorio, de un solo uso y se rota en cada renovación válida. Vencido, revocado o reutilizado: 401 INVALID_REFRESH_TOKEN. Ante respuesta perdida no se reutiliza indefinidamente el refresh antiguo; se requiere nueva autenticación cuando corresponda. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Respuesta / esquema** | 200 `{data:TokenPair}`. Incluye `Cache-Control: no-store`. |
+| **Reglas y validaciones** | El refresh token opaco (32–512 caracteres en el cuerpo; 256 bits generado por el servidor) es de un solo uso. La renovación valida expiración/revocación y bloquea la sesión durante la rotación. Una renovación válida revoca el registro anterior y crea uno sucesor con el mismo usuario y familia. Token desconocido, vencido o revocado: `401 INVALID_REFRESH_TOKEN`. Reutilizar un token rotado revoca toda la familia y exige iniciar sesión otra vez. Límite local en memoria por proceso e IP/token, predeterminado a 20 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. El access token vence en un máximo de 15 minutos y el refresh en un máximo de 30 días. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **200** | Respuesta exitosa conforme al esquema | `{"data":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"Refresh token inválido o revocado","details":[],"request_id":"req_ejemplo"}}` |
+| **200** | Par nuevo de tokens | `{"data":{"access_token":"TOKEN_ACCESO_NUEVO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_NUEVO","refresh_expires_at":"2027-01-13T15:00:00Z"}}` |
+| **401** | Refresh token inválido, vencido, revocado o reutilizado | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #04 — Pendiente de implementación en backend
+## Contrato #04 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/logout**
 
@@ -162,19 +163,20 @@
 | **Cuerpo de solicitud** | {refresh_token:string}. |
 | **Autenticación** | Refresh token enviado en cuerpo de solicitud. |
 | **Respuesta / esquema** | 204 sin cuerpo. |
-| **Reglas y validaciones** | Invalidar refresh token y sesión asociada. Token ya revocado: 204; token inválido: 401. D06 propone comprobar revocación de sesión también al usar access token. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Un refresh token reconocido revoca todas las sesiones de su familia; repetir la solicitud con el token ya revocado responde `204`. Un token desconocido responde `401 INVALID_REFRESH_TOKEN`. El cierre es público y recibe el token en el cuerpo. Límite local en memoria por proceso e IP/token, predeterminado a 20 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. Las rutas protegidas comprueban en base de datos que el `sid` del JWT siga vigente y no esté revocado. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **204** | Operación completada sin cuerpo | `(sin cuerpo)` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"Refresh token inválido","details":[],"request_id":"req_ejemplo"}}` |
+| **401** | Token de renovación desconocido | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #05 — Pendiente de implementación en backend
+## Contrato #05 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/password/forgot**
 
@@ -190,19 +192,20 @@
 | **Cuerpo de solicitud** | {email:string}. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 202 {data:{status:"REQUEST_ACCEPTED"}}. |
-| **Reglas y validaciones** | Devolver siempre 202 REQUEST_ACCEPTED, exista o no la cuenta; no filtrar identidades. Token de recuperación de un solo uso enviado por canal verificado, nunca en JSON. 429 RATE_LIMITED para exceso de solicitudes. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Con SMTP configurado, responder siempre `202 REQUEST_ACCEPTED`, exista o no la cuenta; la respuesta no revela identidades ni incluye el token. Para una cuenta existente, invalida solicitudes anteriores, guarda solo el hash SHA-256 de un token aleatorio de 256 bits con vigencia máxima de 15 minutos y agenda su envío mediante SMTP en segundo plano. Un fallo de entrega se registra sin incluir correo ni token; la respuesta HTTP permanece genérica. SMTP ausente o incompleto produce `503 EMAIL_DELIVERY_UNAVAILABLE` antes de consultar la cuenta, igual para correos existentes o inexistentes. Límite local en memoria por proceso e IP/correo, predeterminado a 3 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. El despliegue debe configurar un servidor SMTP seguro para habilitar esta operación. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **202** | Respuesta exitosa conforme al esquema | `{"data":{"status":"REQUEST_ACCEPTED"}}` |
-| **429** | Exceso de solicitudes de recuperación | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Exceso de solicitudes; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **503** | SMTP no configurado | `{"error":{"code":"EMAIL_DELIVERY_UNAVAILABLE","message":"No se puede completar la operación","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #06 — Pendiente de implementación en backend
+## Contrato #06 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/password/reset**
 
@@ -218,15 +221,16 @@
 | **Cuerpo de solicitud** | {reset_token:string, password:string, password_confirmation:string}. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 204 sin cuerpo. |
-| **Reglas y validaciones** | Token de recuperación de un solo uso, vigente y coincidente; contraseñas iguales. 422 INVALID_RESET_TOKEN o VALIDATION_ERROR. Revocar todas las sesiones y refresh tokens del usuario al completar el cambio. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | `reset_token` es obligatorio (32–512 caracteres), de un solo uso y vence como máximo a los 15 minutos. La nueva contraseña y confirmación deben coincidir luego de normalizar a NFC y cumplir entre 15 y 128 puntos de código Unicode. Token desconocido, vencido o ya consumido: `422 INVALID_RESET_TOKEN`; cuerpo o contraseña inválidos: `422 VALIDATION_ERROR`. El consumo, actualización del hash Argon2id, invalidación de otros tokens de restablecimiento y revocación de todas las sesiones del usuario ocurren en una única transacción. Límite local en memoria por proceso e IP/token, predeterminado a 5 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **204** | Operación completada sin cuerpo | `(sin cuerpo)` |
-| **422** | Validación de los campos de entrada | `{"error":{"code":"INVALID_RESET_TOKEN","message":"Token de recuperación inválido o vencido","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Token inválido, vencido o consumido | `{"error":{"code":"INVALID_RESET_TOKEN","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
 ## Contrato #07 — Pendiente de implementación en backend
