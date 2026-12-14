@@ -58,7 +58,9 @@
 | #54 | **POST** | /interventions/{id}/delivery-events | Camilo |
 | #55 | **GET** | /pauses | Camilo |
 
-## Contrato #01
+**Estado de implementación backend de Belén:** los contratos #01 (`POST /auth/register`) y #02 (`POST /auth/login`) están implementados. Los contratos #03–#10 se mantienen como especificación acordada y están pendientes de implementación. El OpenAPI de endpoints implementados se limita a las rutas presentes en el código.
+
+## Contrato #01 — Implementado en backend
 
 **Responsable: Belén | POST /auth/register**
 
@@ -71,23 +73,23 @@
 | **URL completa** | https://[dominio]/api/v1/auth/register |
 | **Parámetros de entrada** | No tiene parámetros de ruta ni de consulta. |
 | **Cabeceras requeridas** | Content-Type: application/json; Accept: application/json |
-| **Cuerpo de solicitud** | {email:string, password:string, password_confirmation:string, terms_version:string, terms_accepted:true, adult_confirmed:true}. |
+| **Cuerpo de solicitud** | `{email, password, password_confirmation, terms_accepted:true, terms_version, adult_confirmed:true, name?}`. `name` puede omitirse o ser `null`; si se envía como texto no debe superar 100 caracteres, se recortan espacios y no puede quedar vacío. No se permiten propiedades adicionales. |
 | **Autenticación** | No requiere access token; registro público controlado. |
 | **Respuesta / esquema** | 201 {data:{user:Account, tokens:TokenPair}}. Registro exitoso; respuesta pública sin access token previo. |
-| **Reglas y validaciones** | Registrar cuenta de mayor de 18 años con correo válido y contraseña segura. password_confirmation debe coincidir con password y no se persiste. terms_accepted=true y terms_version deben coincidir con los Términos vigentes publicados por GET /privacy/notices; registrar en servidor la versión y fecha/hora de aceptación. adult_confirmed=true constituye autodeclaración de mayoría de edad, no verificación de identidad. Responder 422 AGE_REQUIREMENT cuando falte o sea falsa, 422 VALIDATION_ERROR cuando la confirmación de contraseña o términos sean inválidos, 409 EMAIL_ALREADY_REGISTERED por correo duplicado y 429 RATE_LIMITED por exceso de intentos. Almacenar hash no reversible; requiere conexión. La aceptación de términos no implica consentimientos opcionales ni permisos Android. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Correo válido de hasta 254 caracteres; el backend recorta espacios y convierte a minúsculas. La contraseña y su confirmación se normalizan a NFC antes de compararse y deben tener entre 15 y 128 puntos de código Unicode; no se exigen reglas de composición. `terms_accepted` y `adult_confirmed` deben ser literalmente `true`; su ausencia o falsedad produce `422 VALIDATION_ERROR` (el código no emite `AGE_REQUIREMENT`). `terms_version` debe coincidir con `CURRENT_TERMS_VERSION` y esa versión debe existir en `version_terminos`: configuración vacía o discrepante produce `422 VALIDATION_ERROR`; una versión configurada sin fila publicada produce `500 TERMS_VERSION_UNAVAILABLE`. El nombre es opcional. Campos extra se rechazan. Cuenta, configuración inicial, revisión global, aceptación de términos y sesión se crean en una transacción. La contraseña se guarda con Argon2id; la sesión guarda el hash del refresh token. Se devuelve un JWT de acceso con vigencia máxima de 15 minutos y un refresh opaco con vigencia máxima de 30 días. Correo duplicado: `409 EMAIL_ALREADY_REGISTERED`. Límite local en memoria por proceso, IP y correo normalizado, predeterminado a 5 solicitudes por 15 minutos; al excederlo responde `429 RATE_LIMITED` con `Retry-After`. En producción también se debe limitar en el proxy o borde. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. `adult_confirmed` es una autocertificación, no verificación de identidad. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **201** | Cuenta creada | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":null,"created_at":"2026-10-09T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}}` |
-| **429** | Demasiadas solicitudes de registro | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
-| **409** | Correo duplicado | `{"error":{"code":"EMAIL_ALREADY_REGISTERED","message":"El correo ya existe","details":[],"request_id":"req_ejemplo"}}` |
-| **422** | Campos inválidos | `{"error":{"code":"VALIDATION_ERROR","message":"Revisar campos","details":[],"request_id":"req_ejemplo"}}` |
-| **500** | Error interno | `{"error":{"code":"INTERNAL_ERROR","message":"Error del servidor","details":[],"request_id":"req_ejemplo"}}` |
+| **201** | Cuenta creada; incluye `Cache-Control: no-store`. El refresh token vence como máximo en 30 días. | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":null,"created_at":"2026-12-14T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2027-01-13T15:00:00Z"}}}` |
+| **409** | Correo duplicado | `{"error":{"code":"EMAIL_ALREADY_REGISTERED","message":"No se puede completar la operación","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Cuerpo inválido, confirmación de contraseña inválida o versión de términos no vigente | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[{"field":"terms_version","issue":"invalid_terms_version"}],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` en segundos | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
+| **500** | La versión configurada no está publicada (`TERMS_VERSION_UNAVAILABLE`) o ocurrió un error interno (`INTERNAL_ERROR`) | `{"error":{"code":"TERMS_VERSION_UNAVAILABLE","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #02
+## Contrato #02 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/login**
 
@@ -100,23 +102,23 @@
 | **URL completa** | https://[dominio]/api/v1/auth/login |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json |
-| **Cuerpo de solicitud** | {email:string, password:string}. |
+| **Cuerpo de solicitud** | `{email, password}`. No se permiten propiedades adicionales. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 200 {data:{user:Account, tokens:TokenPair}}. |
-| **Reglas y validaciones** | Verificar credenciales sin revelar si el correo existe. Credenciales incorrectas: 401 INVALID_CREDENTIALS; solicitudes excesivas: 429 RATE_LIMITED; formato inválido: 422 VALIDATION_ERROR. Emisión de tokens conforme a RNF-07. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Correo válido de hasta 254 caracteres, recortado y convertido a minúsculas. Contraseña entre 1 y 128 caracteres después de normalizar a NFC. Credenciales incorrectas devuelven siempre `401 INVALID_CREDENTIALS`, tanto para una cuenta inexistente como para una contraseña equivocada. Al autenticar correctamente, el servidor emite un JWT de acceso con vigencia máxima de 15 minutos y un refresh opaco con vigencia máxima de 30 días; el refresh se guarda como hash. Límite local en memoria por proceso, IP y correo normalizado, predeterminado a 10 solicitudes por 15 minutos; al excederlo responde `429 RATE_LIMITED` con `Retry-After`. En producción también se debe limitar en el proxy o borde. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **200** | Respuesta exitosa conforme al esquema | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":"Usuario ejemplo","created_at":"2026-10-09T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}}` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_CREDENTIALS","message":"Credenciales incorrectas","details":[],"request_id":"req_ejemplo"}}` |
-| **429** | Límite de intentos de autenticación | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
-| **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
-| **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
+| **200** | Sesión iniciada; incluye `Cache-Control: no-store`. | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":"Usuario ejemplo","created_at":"2026-12-14T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2027-01-13T15:00:00Z"}}}` |
+| **401** | Credenciales inválidas; mismo código para correo inexistente y contraseña incorrecta | `{"error":{"code":"INVALID_CREDENTIALS","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Cuerpo inválido | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` en segundos | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
+| **500** | Error interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #03
+## Contrato #03 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  POST /auth/refresh**
 
@@ -144,7 +146,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #04
+## Contrato #04 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  POST /auth/logout**
 
@@ -172,7 +174,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #05
+## Contrato #05 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  POST /auth/password/forgot**
 
@@ -200,7 +202,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #06
+## Contrato #06 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  POST /auth/password/reset**
 
@@ -227,7 +229,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"INVALID_RESET_TOKEN","message":"Token de recuperación inválido o vencido","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #07
+## Contrato #07 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  GET /me**
 
@@ -254,7 +256,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #08
+## Contrato #08 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  PATCH /me**
 
@@ -283,7 +285,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #09
+## Contrato #09 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  GET /me/settings**
 
@@ -310,7 +312,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #10
+## Contrato #10 — Pendiente de implementación en backend
 
 **Responsable: Belén  |  PATCH /me/settings**
 
