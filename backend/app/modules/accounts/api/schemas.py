@@ -1,0 +1,110 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+from app.modules.accounts.application.authentication_service import AuthenticatedAccount
+from app.modules.accounts.domain.policies import (
+    normalizar_contrasena,
+    normalizar_nombre,
+)
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=15, max_length=128)
+    password_confirmation: str = Field(min_length=15, max_length=128)
+    terms_accepted: Literal[True]
+    terms_version: str = Field(min_length=1, max_length=20)
+    adult_confirmed: Literal[True]
+    name: str | None = Field(default=None, max_length=100)
+
+    @field_validator("email")
+    @classmethod
+    def correo_respeta_limite_de_almacenamiento(cls, correo: EmailStr) -> str:
+        normalizado = str(correo).strip()
+        if len(normalizado) > 254:
+            raise ValueError("El correo no puede superar 254 caracteres")
+        return normalizado
+
+    @field_validator("password", "password_confirmation", mode="before")
+    @classmethod
+    def contrasena_se_normaliza_antes_de_validar_longitud(cls, contrasena: str) -> str:
+        return normalizar_contrasena(contrasena)
+
+    @field_validator("name")
+    @classmethod
+    def nombre_se_recorta_y_valida(cls, nombre: str | None) -> str | None:
+        return normalizar_nombre(nombre)
+
+    @model_validator(mode="after")
+    def confirmacion_de_contrasena_coincide(self):
+        if self.password != self.password_confirmation:
+            raise ValueError("La confirmación de contraseña no coincide")
+        return self
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def correo_respeta_limite_de_almacenamiento(cls, correo: EmailStr) -> str:
+        normalizado = str(correo).strip()
+        if len(normalizado) > 254:
+            raise ValueError("El correo no puede superar 254 caracteres")
+        return normalizado
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def contrasena_se_normaliza(cls, contrasena: str) -> str:
+        return normalizar_contrasena(contrasena)
+
+
+class AccountOut(BaseModel):
+    id: UUID
+    email: EmailStr
+    name: str | None
+    created_at: datetime
+
+
+class TokenPairOut(BaseModel):
+    access_token: str
+    token_type: Literal["Bearer"] = "Bearer"
+    expires_in: int = Field(ge=1, le=900)
+    refresh_token: str
+    refresh_expires_at: datetime
+
+
+class AuthDataOut(BaseModel):
+    user: AccountOut
+    tokens: TokenPairOut
+
+
+class AuthResponse(BaseModel):
+    data: AuthDataOut
+
+    @classmethod
+    def desde_cuenta_autenticada(cls, resultado: AuthenticatedAccount) -> "AuthResponse":
+        return cls(
+            data=AuthDataOut(
+                user=AccountOut(
+                    id=resultado.account.id,
+                    email=resultado.account.email,
+                    name=resultado.account.name,
+                    created_at=resultado.account.created_at,
+                ),
+                tokens=TokenPairOut(
+                    access_token=resultado.access_token,
+                    expires_in=resultado.expires_in,
+                    refresh_token=resultado.refresh_token,
+                    refresh_expires_at=resultado.refresh_expires_at,
+                ),
+            )
+        )
