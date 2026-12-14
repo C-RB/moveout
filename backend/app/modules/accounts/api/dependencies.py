@@ -1,6 +1,9 @@
+from functools import lru_cache
+
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.modules.accounts.application.authentication_service import AuthenticationService
 from app.modules.accounts.infrastructure.crypto import Argon2PasswordHasher, OpaqueTokenGenerator
 from app.modules.accounts.infrastructure.repositories import (
     SqlAccountRepository,
@@ -12,6 +15,9 @@ from app.modules.accounts.infrastructure.repositories import (
 from app.modules.accounts.infrastructure.tokens import JwtAccessTokenIssuer
 from app.shared.config import settings
 from app.shared.database import get_session
+from app.shared.rate_limit import ProcessRateLimiter
+
+_limitador_autenticacion = ProcessRateLimiter(settings.jwt_secret)
 
 
 def get_account_repository(session: Session = Depends(get_session)) -> SqlAccountRepository:
@@ -48,3 +54,32 @@ def get_opaque_token_generator() -> OpaqueTokenGenerator:
 
 def get_access_token_issuer() -> JwtAccessTokenIssuer:
     return JwtAccessTokenIssuer(settings)
+
+
+@lru_cache(maxsize=1)
+def get_dummy_password_hash() -> str:
+    return get_password_hasher().hash("clave-cebo-sin-uso-para-verificar-identidad")
+
+
+def get_authentication_service(
+    session: Session = Depends(get_session),
+) -> AuthenticationService:
+    return AuthenticationService(
+        accounts=SqlAccountRepository(session),
+        sessions=SqlSessionRepository(session),
+        terms=SqlTermsRepository(session),
+        configurations=SqlConfigurationRepository(session),
+        password_hasher=get_password_hasher(),
+        dummy_password_hash=get_dummy_password_hash(),
+        token_generator=get_opaque_token_generator(),
+        access_token_issuer=get_access_token_issuer(),
+        current_terms_version=settings.current_terms_version,
+        default_time_zone=settings.default_time_zone,
+        refresh_token_ttl_days=settings.refresh_token_ttl_days,
+        commit=session.commit,
+        rollback=session.rollback,
+    )
+
+
+def get_auth_rate_limiter() -> ProcessRateLimiter:
+    return _limitador_autenticacion

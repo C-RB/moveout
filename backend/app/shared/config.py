@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = Field(default=30, ge=1, le=30)
     password_reset_token_ttl_minutes: int = Field(default=15, ge=1, le=15)
     default_time_zone: str = "America/Santiago"
+    current_terms_version: str = ""
+    auth_register_limit: int = Field(default=5, ge=1, le=100)
+    auth_register_window_seconds: int = Field(default=900, ge=1, le=86_400)
+    auth_login_limit: int = Field(default=10, ge=1, le=100)
+    auth_login_window_seconds: int = Field(default=900, ge=1, le=86_400)
     argon2_memory_cost_kib: int = Field(default=19_456, ge=19_456, le=262_144)
     argon2_time_cost: int = Field(default=2, ge=2, le=6)
     argon2_parallelism: int = Field(default=1, ge=1, le=4)
@@ -32,6 +37,14 @@ class Settings(BaseSettings):
         except ZoneInfoNotFoundError as error:
             raise ValueError("DEFAULT_TIME_ZONE debe ser una zona IANA válida") from error
         return value
+
+    @field_validator("current_terms_version")
+    @classmethod
+    def current_terms_version_is_valid(cls, value: str) -> str:
+        version = value.strip()
+        if len(version) > 20:
+            raise ValueError("CURRENT_TERMS_VERSION no puede superar 20 caracteres")
+        return version
 
 
 settings = Settings()  # type: ignore[call-arg]
