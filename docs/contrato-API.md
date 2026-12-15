@@ -58,7 +58,7 @@
 | #54 | **POST** | /interventions/{id}/delivery-events | Camilo |
 | #55 | **GET** | /pauses | Camilo |
 
-**Estado de implementación backend de Belén:** los contratos #01–#06 están implementados. Los contratos #07–#10 se mantienen como especificación acordada y están pendientes de implementación. El OpenAPI de endpoints implementados se limita a las rutas presentes en el código.
+**Estado de implementación backend de Belén:** los contratos #01–#10 están implementados. El OpenAPI de endpoints de Belén refleja las rutas presentes en el código.
 
 ## Contrato #01 — Implementado en backend
 
@@ -233,7 +233,7 @@
 | **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #07 — Pendiente de implementación en backend
+## Contrato #07 — Implementado en backend
 
 **Responsable: Belén  |  GET /me**
 
@@ -248,8 +248,8 @@
 | **Cabeceras requeridas** | Accept: application/json; Authorization: Bearer `<access_token>` |
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
-| **Respuesta / esquema** | 200 {data:Profile}. Profile incluye Account, version, updated_at, intervention_level:Level y gamification:ProgressSummary; el progreso es informativo y no concede XP. |
-| **Reglas y validaciones** | Lectura restringida al titular mediante Bearer válido. Sin campos editables, sin operaciones PATCH, sin cursor ni filtros. El nivel de intervención se representa mediante Level. |
+| **Respuesta / esquema** | 200 {data:Profile}. Profile incluye Account, version, updated_at, intervention_level:Level y gamification:ProgressSummary; el progreso es informativo y no concede XP. Envía ETag con la versión del usuario y Cache-Control: no-store. |
+| **Reglas y validaciones** | Lectura restringida al titular mediante Bearer válido. Sin campos editables, cursor ni filtros. El nivel de intervención se representa mediante Level. La racha y el desafío se leen para el día/semana local vigente; los trofeos cuentan solo los desbloqueados. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -260,7 +260,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #08 — Pendiente de implementación en backend
+## Contrato #08 — Implementado en backend
 
 **Responsable: Belén  |  PATCH /me**
 
@@ -273,10 +273,10 @@
 | **URL completa** | https://[dominio]/api/v1/me |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json; Authorization: Bearer `<access_token>`; If-Match: "`<version>`" |
-| **Cuerpo de solicitud** | {name?:string}, con If-Match. |
+| **Cuerpo de solicitud** | {name:string}, con If-Match. El nombre es obligatorio en este PATCH. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:Profile}. Profile = Account + {version:integer, updated_at:instant, intervention_level:Level, gamification:ProgressSummary}. ProgressSummary = {streak_days:integer, challenge_completed:boolean, trophies_unlocked:integer}. RF-02/RF-37 solo exigen rachas, desafíos y trofeos; no existe xp_total ni adjudicación de XP. El PATCH no modifica progreso, rachas, desafíos ni trofeos. |
-| **Reglas y validaciones** | name de 1 a 100 caracteres tras recortar espacios (D02). PATCH no modifica progreso ni correo; rectificación de correo se tramita por privacidad. Level = SUAVE\|INSISTENCIA\|LIMITACION. |
+| **Reglas y validaciones** | name de 1 a 100 caracteres tras recortar espacios (D02); se rechaza vacío. If-Match es obligatorio y debe ser la versión entre comillas. La actualización compara versión de forma atómica; un ETag desactualizado responde 412 VERSION_CONFLICT. PATCH no modifica progreso ni correo; rectificación de correo se tramita por privacidad. Level = SUAVE\|INSISTENCIA\|LIMITACION. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -289,7 +289,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #09 — Pendiente de implementación en backend
+## Contrato #09 — Implementado en backend
 
 **Responsable: Belén  |  GET /me/settings**
 
@@ -305,7 +305,7 @@
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio ya calculado; se devuelve effective_from:instant cuando haya un cambio pendiente. No se regeneran recompensas al cambiar zona. El cliente debe recibir el mismo horario efectivo. |
+| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; si no existe límite, se usa 00:00. `effective_from` es UTC. El primer acceso a configuración en o después de ese instante aplica el cambio una sola vez, dentro de una transacción. Para una hora DST repetida se elige la segunda ocurrencia; para una hora inexistente se usa el primer minuto local válido posterior. No se regeneran recompensas al cambiar zona. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -316,7 +316,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #10 — Pendiente de implementación en backend
+## Contrato #10 — Implementado en backend
 
 **Responsable: Belén  |  PATCH /me/settings**
 
@@ -329,10 +329,10 @@
 | **URL completa** | https://[dominio]/api/v1/me/settings |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json; Authorization: Bearer `<access_token>`; If-Match: "`<version>`" |
-| **Cuerpo de solicitud** | {intervention_level?:Level, time_zone?:zone}, con If-Match. |
+| **Cuerpo de solicitud** | {intervention_level?:Level, time_zone?:zone}, con al menos un campo no nulo e If-Match. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio ya calculado; se devuelve effective_from:instant cuando haya un cambio pendiente. No se regeneran recompensas al cambiar zona. El cliente debe recibir el mismo horario efectivo. |
+| **Reglas y validaciones** | `If-Match` obligatorio con versión entre comillas. El nivel cambia inmediatamente. Zona IANA válida: se programa al próximo reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; sin límite, se usa 00:00. Un cambio pendiente puede reemplazarse o cancelarse enviando la zona actualmente efectiva. Su aplicación diferida es transaccional e incrementa la revisión global de configuración; programarlo no la incrementa. `effective_from` es UTC. Resolución DST: segunda ocurrencia para una hora repetida y primer minuto local válido posterior para una inexistente. No se regeneran recompensas. El ETag por recurso avanza ante cambios efectivos o del cambio pendiente. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
