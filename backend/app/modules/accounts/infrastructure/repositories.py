@@ -1,13 +1,16 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.modules.accounts.domain.entities import (
     Account,
     PasswordResetToken,
+    PendingTimeZone,
     TermsVersion,
     UserConfiguration,
     UserSession,
@@ -21,7 +24,9 @@ from app.modules.accounts.infrastructure.models import (
     TermsAcceptanceRow,
     TermsVersionRow,
     UserConfigurationVersionRow,
+    PendingConfigurationRow,
 )
+from app.modules.accounts.domain.timezone_rules import calcular_proximo_reinicio
 
 
 def _cuenta_to_entity(row: AccountRow) -> Account:
@@ -105,6 +110,33 @@ class SqlAccountRepository:
             .values(password_hash=password_hash)
         )
         return result.rowcount == 1
+
+    def update_name(self, user_id: uuid.UUID, name: str | None, expected_version: int) -> Account | None:
+        result = self._session.execute(
+            update(AccountRow)
+            .where(AccountRow.user_id == user_id, AccountRow.version == expected_version)
+            .values(name=name)
+        )
+        if result.rowcount != 1:
+            return None
+        self._session.flush()
+        return self.get(user_id)
+
+    def profile_summary(self, user_id: uuid.UUID, time_zone: str, now: datetime) -> dict:
+        local_day = now.astimezone(ZoneInfo(time_zone)).date()
+        week_start = local_day - timedelta(days=local_day.weekday())
+        row = self._session.execute(
+            text("""
+                SELECT
+                  COALESCE((SELECT racha_actual FROM racha_usuario WHERE usuario_id = :user_id), 0) AS streak_days,
+                  COALESCE((SELECT completado FROM desafio_semanal
+                            WHERE usuario_id = :user_id AND semana_inicio = :week_start), false) AS challenge_completed,
+                  (SELECT count(*) FROM trofeo_usuario
+                    WHERE usuario_id = :user_id AND fecha_desbloqueo IS NOT NULL) AS trophies_unlocked
+            """),
+            {"user_id": user_id, "week_start": week_start},
+        ).mappings().one()
+        return dict(row)
 
 
 class SqlSessionRepository:
@@ -294,3 +326,90 @@ class SqlConfigurationRepository:
             updated_at=row.updated_at,
             version=row.version,
         )
+
+    def get_effective(self, user_id: uuid.UUID, now: datetime) -> tuple[UserConfiguration | None, PendingTimeZone | None]:
+        row = self._session.scalars(
+            select(ConfigurationRow).where(ConfigurationRow.user_id == user_id).with_for_update()
+            .execution_options(populate_existing=True)
+        ).first()
+        if row is None:
+            return None, None
+        pending = self._session.get(PendingConfigurationRow, user_id, populate_existing=True)
+        if pending is not None and pending.effective_from <= now:
+            row.time_zone = pending.time_zone
+            self._session.delete(pending)
+            self._session.execute(
+                update(UserConfigurationVersionRow)
+                .where(UserConfigurationVersionRow.user_id == user_id)
+                .values(version=UserConfigurationVersionRow.version + 1)
+            )
+            self._session.flush()
+            pending = None
+            row = self._session.scalars(
+                select(ConfigurationRow).where(ConfigurationRow.user_id == user_id)
+                .execution_options(populate_existing=True)
+            ).one()
+        config = UserConfiguration(row.user_id, row.intervention_level, row.time_zone, row.updated_at, row.version)
+        return config, self._pending_to_entity(pending)
+
+    def update_settings(
+        self, user_id: uuid.UUID, *, intervention_level: str | None,
+        time_zone: str | None, now: datetime,
+    ) -> tuple[UserConfiguration, PendingTimeZone | None]:
+        row = self._session.scalars(
+            select(ConfigurationRow).where(ConfigurationRow.user_id == user_id).with_for_update()
+            .execution_options(populate_existing=True)
+        ).one()
+        pending = self._session.get(PendingConfigurationRow, user_id, populate_existing=True)
+        effective_changed = False
+        resource_changed = False
+        if intervention_level is not None and intervention_level != row.intervention_level:
+            row.intervention_level = intervention_level
+            effective_changed = resource_changed = True
+        if time_zone is not None:
+            if time_zone == row.time_zone:
+                if pending is not None:
+                    self._session.delete(pending)
+                    pending = None
+                    resource_changed = True
+            else:
+                reset_time = self._session.scalar(
+                    text("SELECT hora_reinicio FROM limite_diario WHERE usuario_id = :user_id"),
+                    {"user_id": user_id},
+                ) or time(0, 0)
+                effective_from = calcular_proximo_reinicio(now, row.time_zone, reset_time)
+                if pending is None:
+                    pending = PendingConfigurationRow(
+                        user_id=user_id, time_zone=time_zone, effective_from=effective_from
+                    )
+                    self._session.add(pending)
+                    resource_changed = True
+                elif pending.time_zone != time_zone or pending.effective_from != effective_from:
+                    pending.time_zone = time_zone
+                    pending.effective_from = effective_from
+                    resource_changed = True
+        if effective_changed:
+            self._session.execute(
+                update(UserConfigurationVersionRow)
+                .where(UserConfigurationVersionRow.user_id == user_id)
+                .values(version=UserConfigurationVersionRow.version + 1)
+            )
+        if resource_changed and not effective_changed:
+            # El trigger mantiene el ETag coherente también al cambiar solo el pendiente.
+            self._session.execute(
+                update(ConfigurationRow).where(ConfigurationRow.user_id == user_id)
+                .values(time_zone=ConfigurationRow.time_zone)
+            )
+        self._session.flush()
+        refreshed = self._session.get(ConfigurationRow, user_id, populate_existing=True)
+        return (
+            UserConfiguration(refreshed.user_id, refreshed.intervention_level, refreshed.time_zone,
+                              refreshed.updated_at, refreshed.version),
+            self._pending_to_entity(pending),
+        )
+
+    @staticmethod
+    def _pending_to_entity(row: PendingConfigurationRow | None) -> PendingTimeZone | None:
+        if row is None:
+            return None
+        return PendingTimeZone(row.user_id, row.time_zone, row.effective_from)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.accounts.application.authentication_service import AuthenticationService
 from app.modules.accounts.application.password_reset_service import PasswordResetService
+from app.modules.accounts.application.profile_service import ProfileService
 from app.modules.accounts.application.session_service import SessionService
 from app.modules.accounts.infrastructure.crypto import Argon2PasswordHasher, OpaqueTokenGenerator
 from app.modules.accounts.infrastructure.email import SmtpPasswordResetEmailSender
@@ -45,6 +46,15 @@ def get_configuration_repository(
     session: Session = Depends(get_session),
 ) -> SqlConfigurationRepository:
     return SqlConfigurationRepository(session)
+
+
+def get_profile_service(session: Session = Depends(get_session)) -> ProfileService:
+    return ProfileService(
+        accounts=SqlAccountRepository(session),
+        configurations=SqlConfigurationRepository(session),
+        commit=session.commit,
+        rollback=session.rollback,
+    )
 
 
 def get_password_hasher() -> Argon2PasswordHasher:

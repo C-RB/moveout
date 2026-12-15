@@ -36,7 +36,7 @@ class RegisterRequest(BaseModel):
     def contrasena_se_normaliza_antes_de_validar_longitud(cls, contrasena: str) -> str:
         return normalizar_contrasena(contrasena)
 
-    @field_validator("name")
+    @field_validator("name", mode="before")
     @classmethod
     def nombre_se_recorta_y_valida(cls, nombre: str | None) -> str | None:
         return normalizar_nombre(nombre)
@@ -177,3 +177,67 @@ class ResetPasswordRequest(BaseModel):
         if self.password != self.password_confirmation:
             raise ValueError("La confirmación de contraseña no coincide")
         return self
+
+
+class ProfilePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def nombre_se_recorta_y_valida(cls, nombre: str) -> str:
+        return normalizar_nombre(nombre)  # type: ignore[return-value]
+
+
+class ProfileOut(BaseModel):
+    id: UUID
+    email: EmailStr
+    name: str | None
+    created_at: datetime
+    version: int
+    updated_at: datetime
+    intervention_level: Literal["SUAVE", "INSISTENCIA", "LIMITACION"]
+    gamification: "GamificationSummaryOut"
+
+
+class GamificationSummaryOut(BaseModel):
+    streak_days: int = Field(ge=0)
+    challenge_completed: bool
+    trophies_unlocked: int = Field(ge=0)
+
+
+class ProfileResponse(BaseModel):
+    data: ProfileOut
+
+
+class ProfileSettingsPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    intervention_level: Literal["SUAVE", "INSISTENCIA", "LIMITACION"] | None = None
+    time_zone: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def requiere_un_campo(self):
+        if not self.model_fields_set or not any(
+            getattr(self, field) is not None for field in self.model_fields_set
+        ):
+            raise ValueError("Debe indicar al menos un ajuste")
+        return self
+
+
+class PendingTimeZoneOut(BaseModel):
+    time_zone: str
+    effective_from: datetime
+
+
+class ProfileSettingsOut(BaseModel):
+    intervention_level: Literal["SUAVE", "INSISTENCIA", "LIMITACION"]
+    time_zone: str
+    version: int
+    updated_at: datetime
+    pending: PendingTimeZoneOut | None
+
+
+class ProfileSettingsResponse(BaseModel):
+    data: ProfileSettingsOut

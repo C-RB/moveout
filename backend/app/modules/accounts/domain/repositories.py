@@ -8,6 +8,7 @@ from app.modules.accounts.domain.entities import (
     TermsVersion,
     UserConfiguration,
     UserSession,
+    PendingTimeZone,
 )
 
 
@@ -21,6 +22,10 @@ class AccountRepository(Protocol):
     def add(self, account: Account) -> Account: ...
 
     def update_password(self, user_id: uuid.UUID, password_hash: str) -> bool: ...
+
+    def update_name(self, user_id: uuid.UUID, name: str | None, expected_version: int) -> Account | None: ...
+
+    def profile_summary(self, user_id: uuid.UUID, time_zone: str, now: datetime) -> dict: ...
 
 
 class SessionRepository(Protocol):
@@ -65,3 +70,12 @@ class ConfigurationRepository(Protocol):
     def create_initial(self, user_id: uuid.UUID, time_zone: str) -> UserConfiguration: ...
 
     def get(self, user_id: uuid.UUID) -> UserConfiguration | None: ...
+
+    def get_effective(
+        self, user_id: uuid.UUID, now: datetime
+    ) -> tuple[UserConfiguration | None, PendingTimeZone | None]: ...
+
+    def update_settings(
+        self, user_id: uuid.UUID, *, intervention_level: str | None,
+        time_zone: str | None, now: datetime,
+    ) -> tuple[UserConfiguration, PendingTimeZone | None]: ...
