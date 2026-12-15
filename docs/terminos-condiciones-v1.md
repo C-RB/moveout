@@ -1,7 +1,8 @@
 # Términos y Condiciones de MoveOut
 
-**Versión candidata:** `2026-12-15`  
-**Estado:** borrador para revisión del equipo y asesoría legal; no publicar ni habilitar en producción todavía.  
+**Versión candidata:** `2026-12-15`
+
+**Estado:** borrador para revisión del equipo y asesoría legal; no publicar ni habilitar en producción todavía.
 **Fecha propuesta:** 15 de diciembre de 2026
 
 > Antes de publicar, completar los campos entre corchetes, confirmar que las políticas de privacidad y retención implementadas coincidan con el texto, y obtener la revisión correspondiente. Si cambia el texto después de aceptaciones, publicar una nueva versión inmutable.
