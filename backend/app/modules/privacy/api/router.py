@@ -2,10 +2,16 @@ import uuid
 
 from fastapi import APIRouter, Depends
 
-from app.modules.privacy.api.dependencies import get_privacy_service
-from app.modules.privacy.api.schemas import PrivacyRequestIn, PrivacyRequestOut, PrivacyRequestResponse
+from app.modules.privacy.api.dependencies import get_consent_service, get_privacy_service
+from app.modules.privacy.api.schemas import (
+    ConsentEventIn, ConsentEventResponse, ConsentListResponse, ConsentResult, ConsentState,
+    PrivacyRequestIn, PrivacyRequestOut, PrivacyRequestResponse,
+)
+from app.modules.privacy.application.consent_service import ConsentService
 from app.modules.privacy.application.privacy_service import PrivacyService
+from app.modules.privacy.domain.entities import ConsentEvent
 from app.shared.auth import current_user_id
+from app.shared.schemas import AckOut
 
 router = APIRouter()
 
@@ -28,3 +34,26 @@ def get_privacy_request(
 ):
     request = service.get(user_id, request_id)
     return PrivacyRequestResponse(data=PrivacyRequestOut.from_request(request))
+
+
+@router.get("/me/consents", response_model=ConsentListResponse)
+def consultar_consentimientos(
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: ConsentService = Depends(get_consent_service),
+):
+    return ConsentListResponse(data=[
+        ConsentState.model_validate(evento, from_attributes=True)
+        for evento in service.vigentes(user_id)
+    ])
+
+
+@router.post("/me/consents/events", response_model=ConsentEventResponse)
+def registrar_consentimiento(
+    body: ConsentEventIn,
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: ConsentService = Depends(get_consent_service),
+):
+    ack, estado = service.registrar(ConsentEvent(user_id=user_id, **body.model_dump()))
+    return ConsentEventResponse(data=ConsentResult(
+        ack=AckOut.from_acknowledgement(ack), effective_state=estado
+    ))

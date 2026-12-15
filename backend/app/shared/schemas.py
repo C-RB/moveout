@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -10,6 +11,9 @@ from app.shared.acknowledgement import Acknowledgement
 def _require_utc_text(value: object) -> object:
     if not (isinstance(value, str) and value.endswith("Z")):
         raise ValueError("must be a UTC instant ending in Z")
+    # Pydantic trunca la fracción a microsegundos antes de comparar los eventos.
+    if re.search(r"[.,][0-9]{6}0*[1-9]", value):
+        raise ValueError("El instante debe poder representarse en microsegundos")
     return value
 
 
