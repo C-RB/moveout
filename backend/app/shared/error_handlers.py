@@ -55,5 +55,5 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception):
-        logger.exception("Error no controlado")
+        logger.error("Error no controlado: tipo=%s", type(exc).__name__)
         return _error_response(request, 500, "INTERNAL_ERROR", [])
