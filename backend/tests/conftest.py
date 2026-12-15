@@ -45,7 +45,7 @@ def database():
 @pytest.fixture(autouse=True)
 def clean_tables(database):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE usuario, ejercicio, definicion_trofeo CASCADE"))
+        connection.execute(text("TRUNCATE usuario, ejercicio, definicion_trofeo, finalidad CASCADE"))
 
 
 def run(statement: str, **values):
@@ -126,3 +126,27 @@ def user_id() -> uuid.UUID:
 @pytest.fixture
 def client(user_id) -> TestClient:
     return client_for(user_id)
+
+
+def crear_finalidad(codigo="LOCATION", version="1"):
+    run("INSERT INTO finalidad VALUES (:codigo, true) ON CONFLICT DO NOTHING", codigo=codigo)
+    run(
+        """INSERT INTO finalidad_version (codigo_finalidad, version_texto, texto, duracion)
+           VALUES (:codigo, :version, 'Texto de prueba', 'Una semana') ON CONFLICT DO NOTHING""",
+        codigo=codigo, version=version,
+    )
+
+
+def conceder_ubicacion(user_id):
+    crear_finalidad()
+    run(
+        """INSERT INTO consentimiento (consentimiento_id, usuario_id, codigo_finalidad,
+                                      version_texto, estado_consentimiento, fecha_evento)
+           VALUES (:id, :usuario, 'LOCATION', '1', 'GRANTED', '2026-01-01T00:00:00Z')""",
+        id=uuid.uuid4(), usuario=user_id,
+    )
+
+
+@pytest.fixture
+def con_ubicacion(user_id):
+    conceder_ubicacion(user_id)

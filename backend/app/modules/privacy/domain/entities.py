@@ -24,3 +24,13 @@ class PrivacyRequest:
 
     def was_created_by(self, values: PrivacyRequestValues) -> bool:
         return self.values == values
+
+
+@dataclass(frozen=True)
+class ConsentEvent:
+    event_id: uuid.UUID
+    user_id: uuid.UUID
+    purpose_code: str
+    text_version: str
+    state: str
+    occurred_at: datetime

@@ -208,6 +208,7 @@ def test_la_intervencion_debe_estar_aceptada_y_ser_propia(client, user_id):
         body(intervention_id=None),
         body(exercise_id=str(uuid.uuid4())),
         body(config_version=0),
+        body(occurred_at="2026-10-09T15:00:00.1234567Z"),
         body(duration=30),
     ],
 )
@@ -243,6 +244,8 @@ def test_lista_por_fecha_de_la_mas_reciente_a_la_mas_antigua(client):
         ({"from": RANGE["from"]}, 422),
         ({"from": RANGE["to"], "to": RANGE["from"]}, 422),
         ({**RANGE, "from": "2026-10-01"}, 422),
+        ({**RANGE, "from": "2026-10-01T00:00:00.1234567Z"}, 422),
+        ({**RANGE, "to": "2026-11-01T00:00:00.1234567Z"}, 422),
         ({**RANGE, "state": "OTRO"}, 422),
         ({**RANGE, "limit": 101}, 422),
         ({**RANGE, "cursor": "no-es-un-cursor"}, 400),
