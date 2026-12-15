@@ -102,6 +102,8 @@ de ejemplo. Sus revisores están inventados, por eso no sirven fuera de desarrol
 docker compose exec -T db psql -U moveout -d moveout < scripts/datos-de-prueba.sql
 ```
 
+Antes de habilitar registros o recuperación de contraseñas, revisa [la configuración de Términos, SMTP y límites del proxy](docs/configuracion-smtp-y-proxy.md). La versión candidata de los Términos está en borrador y no debe activarse hasta publicar su texto aprobado en `version_terminos`.
+
 ### App
 
 Gradle necesita saber dónde está el Android SDK. Define la variable `ANDROID_HOME` o crea el archivo
