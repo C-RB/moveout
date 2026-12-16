@@ -78,6 +78,36 @@ def create_context(user_id: uuid.UUID, activity_type: str = "ESTIRAMIENTO") -> u
     return context_id
 
 
+def create_rule(
+    user_id: uuid.UUID,
+    rule_type: str = "LONG_SESSION",
+    *,
+    enabled: bool = True,
+    app_packages: tuple[str, ...] = ("com.app.ejemplo",),
+    deleted: bool = False,
+) -> uuid.UUID:
+    rule_id = uuid.uuid4()
+    long_session = rule_type == "LONG_SESSION"
+    run(
+        """INSERT INTO regla (regla_id, usuario_id, tipo_regla, habilitada, minutos_maximos,
+               minutos_descanso, minutos_uso_maximo, minutos_ventana, fecha_eliminacion)
+           VALUES (:id, :user, :type, :enabled, :max, :rest, :usage, :window,
+               CASE WHEN :deleted THEN now() END)""",
+        id=rule_id,
+        user=user_id,
+        type=rule_type,
+        enabled=enabled,
+        max=30 if long_session else None,
+        rest=5 if long_session else None,
+        usage=None if long_session else 20,
+        window=None if long_session else 60,
+        deleted=deleted,
+    )
+    for package in app_packages:
+        run("INSERT INTO regla_app (regla_id, paquete_app) VALUES (:id, :app)", id=rule_id, app=package)
+    return rule_id
+
+
 def create_exercise(
     name: str,
     *,
