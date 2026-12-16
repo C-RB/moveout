@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_serializer
 
 from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues
+from app.modules.daily_limit.domain.suggestion import Suggestion
 
 
 MAX_PACKAGE_LENGTH = 255
@@ -87,3 +88,29 @@ class DailyLimitOut(DailyLimitConfigurationOut):
 
 class DailyLimitResponse(BaseModel):
     data: DailyLimitOut
+
+
+class SuggestionOut(BaseModel):
+    suggested_minutes: int | None
+    average_daily_seconds: int | None
+    observed_days: int
+    from_: datetime = Field(serialization_alias="from")
+    to: datetime
+    method: str
+    reason: str | None
+
+    @classmethod
+    def from_suggestion(cls, suggestion: Suggestion) -> "SuggestionOut":
+        return cls(
+            suggested_minutes=suggestion.suggested_minutes,
+            average_daily_seconds=suggestion.average_daily_seconds,
+            observed_days=suggestion.observed_days,
+            from_=suggestion.starts_at,
+            to=suggestion.ends_at,
+            method=suggestion.method,
+            reason=suggestion.reason,
+        )
+
+
+class SuggestionResponse(BaseModel):
+    data: SuggestionOut
