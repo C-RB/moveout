@@ -423,7 +423,7 @@ def test_migra_desde_0003_sin_fabricar_recepcion(base_0003):
             SELECT usuario_id, contexto_id, CASE WHEN nombre LIKE 'manual%' THEN 'MANUAL'
             ELSE 'LOCATION' END, gen_random_uuid(), now() FROM contexto
         """))
-    command.upgrade(config, "head")
+    command.upgrade(config, "0004")
     with motor.begin() as conexion:
         assert conexion.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
         assert conexion.scalar(text("SELECT count(*) FROM consentimiento WHERE fecha_recepcion IS NULL")) == 4
