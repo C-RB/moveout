@@ -1,10 +1,38 @@
 import uuid
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_serializer
 
-from app.modules.rules.domain.entities import Rule
+from app.modules.rules.domain.entities import Rule, RuleValues
 from app.shared.schemas import PaginationOut
+
+MAX_PACKAGE_LENGTH = 255
+# Las columnas son smallint: un valor mayor fallaría en la base con un 500.
+MAX_MINUTES = 32767
+
+PackageName = Annotated[StrictStr, Field(pattern=r"^[A-Za-z0-9_.]+$", max_length=MAX_PACKAGE_LENGTH)]
+Minutes = Annotated[StrictInt, Field(le=MAX_MINUTES)]
+
+
+class RuleInput(BaseModel):
+    """Cuerpo de POST. Los mínimos y la compatibilidad por tipo los valida el dominio."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation_id: uuid.UUID
+    type: Literal["LONG_SESSION", "FREQUENT_USE"]
+    app_packages: list[PackageName]
+    enabled: StrictBool
+    max_minutes: Minutes | None = None
+    rest_minutes: Minutes | None = None
+    max_usage_minutes: Minutes | None = None
+    window_minutes: Minutes | None = None
+
+    def to_values(self) -> RuleValues:
+        # Ordenar no oculta duplicados y deja una huella estable para los reintentos.
+        datos = self.model_dump(exclude={"operation_id"})
+        return RuleValues(**{**datos, "app_packages": sorted(self.app_packages)})
 
 
 class RuleOut(BaseModel):
@@ -39,6 +67,10 @@ class RuleOut(BaseModel):
             version=rule.version,
             updated_at=rule.updated_at,
         )
+
+
+class RuleResponse(BaseModel):
+    data: RuleOut
 
 
 class RuleListOut(BaseModel):

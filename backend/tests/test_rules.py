@@ -1,7 +1,12 @@
-from conftest import create_rule, create_user
+import uuid
+
+import pytest
+from conftest import client_for, create_rule, create_user
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.main import app
+from app.shared.database import engine
 
 URL = "/api/v1/rules"
 
@@ -108,3 +113,190 @@ def test_lista_vacia_sin_reglas(client):
     body = client.get(URL).json()
 
     assert body == {"data": [], "pagination": {"next_cursor": None, "has_more": False}}
+
+
+def body(**changes) -> dict:
+    values = {
+        "operation_id": str(uuid.uuid4()),
+        "type": "LONG_SESSION",
+        "app_packages": ["com.app.ejemplo"],
+        "enabled": True,
+        "max_minutes": 30,
+        "rest_minutes": 5,
+    }
+    return {key: value for key, value in {**values, **changes}.items() if value is not ...}
+
+
+FREQUENT_USE = {
+    "type": "FREQUENT_USE", "max_minutes": ..., "rest_minutes": ...,
+    "max_usage_minutes": 20, "window_minutes": 60,
+}
+
+
+def scalar(statement: str, **values):
+    with engine.connect() as connection:
+        return connection.execute(text(statement), values).scalar_one()
+
+
+def stored_rules() -> int:
+    return scalar("SELECT count(*) FROM regla")
+
+
+def config_version(user_id: uuid.UUID) -> int | None:
+    return scalar(
+        """SELECT max(version_configuracion) FROM version_configuracion_usuario
+           WHERE usuario_id = :id""",
+        id=user_id,
+    )
+
+
+def test_crea_una_regla_de_sesion_larga_con_el_formato_del_contrato(client):
+    response = client.post(URL, json=body(app_packages=["com.b.ejemplo", "com.a.ejemplo"]))
+
+    assert response.status_code == 201
+    rule = response.json()["data"]
+    assert rule.keys() == {
+        "id", "type", "app_packages", "enabled", "max_minutes", "rest_minutes", "version", "updated_at"
+    }
+    assert rule["app_packages"] == ["com.a.ejemplo", "com.b.ejemplo"]
+    assert (rule["type"], rule["max_minutes"], rule["rest_minutes"], rule["version"]) == (
+        "LONG_SESSION", 30, 5, 1
+    )
+    assert rule["updated_at"].endswith("Z")
+    assert ids(client.get(URL)) == [rule["id"]]
+
+
+def test_crea_una_regla_de_uso_frecuente(client):
+    response = client.post(URL, json=body(**FREQUENT_USE, enabled=False))
+
+    assert response.status_code == 201
+    rule = response.json()["data"]
+    assert (rule["type"], rule["enabled"], rule["max_usage_minutes"], rule["window_minutes"]) == (
+        "FREQUENT_USE", False, 20, 60
+    )
+    assert "max_minutes" not in rule and "rest_minutes" not in rule
+
+
+def test_acepta_descanso_cero_en_sesion_larga(client):
+    response = client.post(URL, json=body(rest_minutes=0))
+
+    assert response.status_code == 201
+    assert response.json()["data"]["rest_minutes"] == 0
+
+
+def test_crear_una_regla_incrementa_la_version_de_configuracion(client, user_id):
+    antes = config_version(user_id) or 1
+
+    client.post(URL, json=body())
+
+    assert config_version(user_id) == antes + 1
+
+
+@pytest.mark.parametrize("changes, field, issue", [
+    ({"app_packages": []}, "app_packages", "empty"),
+    ({"app_packages": ["com.app.ejemplo", "com.app.ejemplo"]}, "app_packages", "duplicated"),
+    ({"max_minutes": 0}, "max_minutes", "too_small"),
+    ({"rest_minutes": -1}, "rest_minutes", "too_small"),
+    ({"rest_minutes": ...}, "rest_minutes", "required"),
+    ({"window_minutes": 60}, "window_minutes", "not_allowed_for_type"),
+    ({**FREQUENT_USE, "max_usage_minutes": 0}, "max_usage_minutes", "too_small"),
+    ({**FREQUENT_USE, "window_minutes": ...}, "window_minutes", "required"),
+    ({**FREQUENT_USE, "rest_minutes": 5}, "rest_minutes", "not_allowed_for_type"),
+])
+def test_rechaza_parametros_invalidos_o_incompatibles_con_el_tipo(client, changes, field, issue):
+    response = client.post(URL, json=body(**changes))
+
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert {"field": field, "issue": issue} in error["details"]
+    assert stored_rules() == 0
+
+
+@pytest.mark.parametrize("changes", [
+    {"type": "MAX_OPENINGS"},
+    {"enabled": "true"},
+    {"enabled": ...},
+    {"app_packages": ...},
+    {"app_packages": ["com app ejemplo"]},
+    {"max_minutes": 30.5},
+    {"max_minutes": "30"},
+    {"max_minutes": 40000},
+    {"max_openings": 3},
+    {"operation_id": "no-es-uuid"},
+])
+def test_rechaza_cuerpos_mal_formados(client, changes):
+    response = client.post(URL, json=body(**changes))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert stored_rules() == 0
+
+
+def test_un_reintento_identico_devuelve_la_misma_regla_sin_duplicarla(client, user_id):
+    request = body(app_packages=["com.b.ejemplo", "com.a.ejemplo"])
+    first = client.post(URL, json=request)
+    version = config_version(user_id)
+
+    retry = client.post(URL, json={**request, "app_packages": ["com.a.ejemplo", "com.b.ejemplo"]})
+
+    assert (first.status_code, retry.status_code) == (201, 200)
+    assert retry.json() == first.json()
+    assert stored_rules() == 1
+    assert config_version(user_id) == version
+
+
+def test_el_mismo_operation_id_con_otro_cuerpo_responde_409(client):
+    request = body()
+    client.post(URL, json=request)
+
+    response = client.post(URL, json={**request, "max_minutes": 45})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert stored_rules() == 1
+
+
+def test_un_operation_id_usado_en_otra_operacion_responde_409(client):
+    operation_id = str(uuid.uuid4())
+    contexto = client.post("/api/v1/contexts", json={
+        "operation_id": operation_id, "name": "Casa", "icon": "home", "location": None,
+        "auto_activation": False, "allowed_activity_types": ["ESTIRAMIENTO"],
+    })
+    assert contexto.status_code == 201
+
+    response = client.post(URL, json=body(operation_id=operation_id))
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+def test_reintentar_la_creacion_de_una_regla_eliminada_responde_409(client):
+    request = body()
+    rule_id = client.post(URL, json=request).json()["data"]["id"]
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE regla SET fecha_eliminacion = now() WHERE regla_id = :id"), {"id": rule_id}
+        )
+
+    response = client.post(URL, json=request)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "INVALID_STATE"
+
+
+def test_el_mismo_operation_id_de_otra_persona_crea_su_propia_regla(client):
+    request = body()
+    client.post(URL, json=request)
+
+    response = client_for(create_user()).post(URL, json=request)
+
+    assert response.status_code == 201
+    assert stored_rules() == 2
+
+
+def test_crear_sin_token_responde_401():
+    response = TestClient(app).post(URL, json=body())
+
+    assert response.status_code == 401
+    assert stored_rules() == 0

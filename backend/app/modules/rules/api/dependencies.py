@@ -7,4 +7,4 @@ from app.shared.database import get_session
 
 
 def get_rule_service(session: Session = Depends(get_session)) -> RuleService:
-    return RuleService(SqlRuleRepository(session))
+    return RuleService(SqlRuleRepository(session), session.commit)
