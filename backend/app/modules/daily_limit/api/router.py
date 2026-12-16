@@ -3,16 +3,23 @@ import uuid
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 
-from app.modules.daily_limit.api.dependencies import get_daily_limit_service, get_suggestion_service
+from app.modules.daily_limit.api.dependencies import (
+    get_daily_limit_service,
+    get_rules_state_service,
+    get_suggestion_service,
+)
 from app.modules.daily_limit.api.schemas import (
     MAX_PACKAGE_LENGTH,
     DailyLimitInput,
     DailyLimitOut,
     DailyLimitResponse,
+    RulesStateOut,
+    RulesStateResponse,
     SuggestionOut,
     SuggestionResponse,
 )
 from app.modules.daily_limit.application.daily_limit_service import DailyLimitService
+from app.modules.daily_limit.application.rules_state_service import RulesStateService
 from app.modules.daily_limit.application.suggestion_service import SuggestionService
 from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
@@ -69,3 +76,11 @@ def get_suggestion(
     service: SuggestionService = Depends(get_suggestion_service),
 ):
     return SuggestionResponse(data=SuggestionOut.from_suggestion(service.suggest(user_id, app_packages)))
+
+
+@router.get("/me/rules-state", response_model=RulesStateResponse)
+def get_rules_state(
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: RulesStateService = Depends(get_rules_state_service),
+):
+    return RulesStateResponse(data=RulesStateOut.from_state(service.get(user_id)))
