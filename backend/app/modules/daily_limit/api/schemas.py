@@ -1,10 +1,13 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_serializer
 
 from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues
+from app.modules.daily_limit.application.rules_state_service import RulesState
 from app.modules.daily_limit.domain.suggestion import Suggestion
+from app.modules.rules.api.schemas import RuleOut
+from app.shared.logical_day import Day
 
 
 MAX_PACKAGE_LENGTH = 255
@@ -114,3 +117,58 @@ class SuggestionOut(BaseModel):
 
 class SuggestionResponse(BaseModel):
     data: SuggestionOut
+
+
+class DayOut(BaseModel):
+    logical_day: date
+    starts_at: datetime
+    ends_at: datetime
+    time_zone: str
+    reset_time: time
+
+    @field_serializer("reset_time")
+    def hora_sin_segundos(self, reset_time: time) -> str:
+        return reset_time.strftime("%H:%M")
+
+    @classmethod
+    def from_day(cls, day: Day) -> "DayOut":
+        return cls(
+            logical_day=day.logical_day,
+            starts_at=day.starts_at,
+            ends_at=day.ends_at,
+            time_zone=day.time_zone,
+            reset_time=day.reset_time,
+        )
+
+
+class RulesStateOut(BaseModel):
+    day: DayOut
+    base_minutes: int
+    extra_minutes: int
+    effective_minutes: int
+    used_seconds: int
+    remaining_seconds: int
+    extension_count: int
+    max_daily_extensions: int
+    compliant_days: int
+    rules: list[RuleOut]
+
+    @classmethod
+    def from_state(cls, state: RulesState) -> "RulesStateOut":
+        balance = state.balance
+        return cls(
+            day=DayOut.from_day(state.day),
+            base_minutes=balance.base_minutes,
+            extra_minutes=balance.extra_minutes,
+            effective_minutes=balance.effective_minutes,
+            used_seconds=balance.used_seconds,
+            remaining_seconds=balance.remaining_seconds,
+            extension_count=balance.extension_count,
+            max_daily_extensions=balance.max_daily_extensions,
+            compliant_days=state.compliant_days,
+            rules=[RuleOut.from_rule(rule) for rule in state.rules],
+        )
+
+
+class RulesStateResponse(BaseModel):
+    data: RulesStateOut

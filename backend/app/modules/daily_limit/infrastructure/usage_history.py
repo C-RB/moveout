@@ -16,6 +16,8 @@ class SqlUsageHistory:
     def usage(
         self, user_id: uuid.UUID, app_packages: list[str], starts_at: datetime, ends_at: datetime
     ) -> list[UsageSample]:
+        if not app_packages:
+            return []  # sin límite guardado aún no hay apps que medir
         rows = self._session.execute(
             text(
                 """SELECT fecha_ocurrencia, segundos_uso FROM evento_uso
