@@ -34,3 +34,26 @@ class ConsentEvent:
     text_version: str
     state: str
     occurred_at: datetime
+
+
+@dataclass(frozen=True)
+class Terms:
+    version: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Purpose:
+    code: str
+    version: str
+    text: str
+    optional: bool
+    data_types: list[str]
+    duration: str
+    third_party_disclosure: str | None
+
+
+@dataclass(frozen=True)
+class Notices:
+    terms: Terms | None
+    purposes: list[Purpose]

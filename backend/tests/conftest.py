@@ -45,7 +45,7 @@ def database():
 @pytest.fixture(autouse=True)
 def clean_tables(database):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE usuario, ejercicio, definicion_trofeo, finalidad CASCADE"))
+        connection.execute(text("TRUNCATE usuario, ejercicio, definicion_trofeo, finalidad, version_terminos CASCADE"))
 
 
 def run(statement: str, **values):
