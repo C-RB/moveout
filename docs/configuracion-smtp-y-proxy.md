@@ -17,20 +17,41 @@ La aceptación de Términos no reemplaza el aviso de privacidad ni concede permi
 
 ## 2. SMTP (pospuesto)
 
-El envío de correo está desactivado en `.env.example` y en Docker Compose. Por ahora, `POST /api/v1/auth/password/forgot` responderá `503 EMAIL_DELIVERY_UNAVAILABLE`. Cuando se retome este trabajo, descomenta las variables SMTP y completa los pasos siguientes.
+El envío de correo está desactivado en `.env.example` y en Docker Compose. Por ahora, `POST /api/v1/auth/password/forgot` responderá `503 EMAIL_DELIVERY_UNAVAILABLE`. Cuando se retome este trabajo, elige un proveedor y descomenta las variables SMTP en ambos archivos de configuración.
 
-El backend envía correos salientes para restablecer contraseñas. No recibe ni procesa correo entrante. Para el MVP se recomienda usar el plan gratuito de Brevo como relay SMTP; no se necesita ejecutar un servidor SMTP en Docker ni en la VPS. Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito).
+El backend envía correos salientes para restablecer contraseñas. No recibe ni procesa correo entrante. Para una demostración pequeña sin dominio propio se puede usar Gmail SMTP con una cuenta exclusiva del proyecto. Para envíos transaccionales con dominio propio también se puede usar Brevo. No se necesita ejecutar un servidor SMTP en Docker ni en la VPS.
 
-### Preparar Brevo
+### Gmail SMTP para el MVP
 
-Los pasos quedan como referencia para retomarlos después. Mantén las variables comentadas mientras SMTP esté pospuesto.
+1. Crea una cuenta Gmail exclusiva de MoveOut y activa la verificación en dos pasos.
+2. En [Contraseñas de aplicaciones de Google](https://myaccount.google.com/apppasswords), genera una contraseña de aplicación para MoveOut. Algunas cuentas de organizaciones o con Protección Avanzada no ofrecen esta opción. Consulta la [ayuda de Google](https://support.google.com/mail/answer/185833?hl=es).
+3. Cuando habilites SMTP, descomenta las variables en `docker-compose.yml` y configura el `.env` local o la bóveda de secretos. Usa la dirección completa de la cuenta como usuario y remitente. En `SMTP_PASSWORD` coloca la contraseña de aplicación, sin espacios.
+
+El ejemplo permanece comentado hasta que se decida habilitar el envío.
+
+```dotenv
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=587
+# SMTP_USERNAME=cuenta.moveout@gmail.com
+# SMTP_PASSWORD=<contraseña-de-aplicación>
+# SMTP_FROM_EMAIL=cuenta.moveout@gmail.com
+# SMTP_USE_SSL=false
+# SMTP_STARTTLS=true
+# SMTP_TIMEOUT_SECONDS=10
+```
+
+Gmail admite STARTTLS en el puerto 587 según su [configuración SMTP](https://support.google.com/mail/answer/7104828?hl=es). La cuenta tiene límites de envío y Google puede restringir actividad inusual. Esta opción sirve para una demostración de bajo volumen. Revisa los [límites de Gmail](https://support.google.com/mail/answer/22839?hl=es) y revoca la contraseña de aplicación cuando deje de usarse.
+
+### Alternativa con Brevo
+
+Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito). Mantén las variables comentadas mientras SMTP esté pospuesto.
 
 1. Crea una cuenta gratuita en Brevo y activa el envío de correos transaccionales.
 2. En **Configuración → SMTP y API**, genera una clave SMTP. Copia el login SMTP que muestra la cuenta y guarda la clave: se usa como contraseña SMTP. No uses la contraseña de la cuenta ni una clave API. Consulta la [guía oficial de SMTP de Brevo](https://help.brevo.com/hc/es/articles/7924908994450-Enviar-emails-transaccionales-con-Brevo-SMTP).
 3. Configura un remitente permitido en Brevo y usa su dirección en `SMTP_FROM_EMAIL`.
 4. Si todavía no tienes un dominio, Brevo puede reemplazar temporalmente el dominio del remitente por una dirección propia. Esto sirve para la demostración del MVP, pero el remitente será distinto al configurado y la entregabilidad puede ser menos consistente. Para un remitente propio y estable, autentica un dominio que controle el equipo o la institución; Brevo no permite autenticar direcciones públicas como Gmail o Yahoo. Revisa sus [requisitos de autenticación](https://help.brevo.com/hc/en-us/articles/16045394674066-Troubleshooting-Domain-authentication).
 
-Agrega estas variables al `.env` local, ignorado por Git, o a la bóveda de secretos del entorno. No compartas la clave ni la guardes en el repositorio:
+Para Brevo, prepara este bloque en el `.env` local, ignorado por Git, o en la bóveda de secretos del entorno. No compartas la clave ni la guardes en el repositorio.
 
 ```dotenv
 # SMTP_HOST=smtp-relay.brevo.com
@@ -48,14 +69,14 @@ El puerto 587 usa STARTTLS. Para la configuración de Brevo no actives `SMTP_USE
 - No actives `SMTP_USE_SSL` y `SMTP_STARTTLS` a la vez; el backend rechaza esa combinación al iniciar.
 - No guardes secretos en `.env.example`, Compose versionado, documentación, logs ni commits.
 
-Compose ya pasa estas variables al contenedor `api`. Después de cambiarlas, recrea el servicio:
+Después de descomentar las variables de Compose y configurar el proveedor elegido, recrea el servicio.
 
 ```powershell
 docker compose up -d --force-recreate api
 docker compose ps
 ```
 
-Prueba el envío con una cuenta ya registrada y un buzón que controles: `POST /api/v1/auth/password/forgot` con `{"email":"tu-correo-de-prueba"}`. El endpoint devuelve `503 EMAIL_DELIVERY_UNAVAILABLE` si SMTP no está configurado; con SMTP disponible responde `202` para no revelar si el correo existe. El mensaje se envía después de la respuesta y solo si la cuenta está registrada, por lo que el `202` no garantiza la entrega: confirma la recepción en el buzón y revisa el registro de actividad de Brevo. Ante un fallo, el backend registra un mensaje genérico y no el correo ni el token.
+Prueba el envío con una cuenta ya registrada y un buzón que controles mediante `POST /api/v1/auth/password/forgot` con `{"email":"tu-correo-de-prueba"}`. El endpoint devuelve `503 EMAIL_DELIVERY_UNAVAILABLE` si SMTP no está configurado. Con SMTP disponible responde `202` para no revelar si el correo existe. El mensaje se envía después de la respuesta y solo si la cuenta está registrada. Confirma la recepción en el buzón, ya que `202` no garantiza la entrega. Ante un fallo, el backend registra un mensaje genérico y no el correo ni el token.
 
 ## 3. Límites que ya aplica el backend
 
