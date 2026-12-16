@@ -78,6 +78,63 @@ def create_context(user_id: uuid.UUID, activity_type: str = "ESTIRAMIENTO") -> u
     return context_id
 
 
+def create_rule(
+    user_id: uuid.UUID,
+    rule_type: str = "LONG_SESSION",
+    *,
+    enabled: bool = True,
+    app_packages: tuple[str, ...] = ("com.app.ejemplo",),
+    deleted: bool = False,
+) -> uuid.UUID:
+    rule_id = uuid.uuid4()
+    long_session = rule_type == "LONG_SESSION"
+    run(
+        """INSERT INTO regla (regla_id, usuario_id, tipo_regla, habilitada, minutos_maximos,
+               minutos_descanso, minutos_uso_maximo, minutos_ventana, fecha_eliminacion)
+           VALUES (:id, :user, :type, :enabled, :max, :rest, :usage, :window,
+               CASE WHEN :deleted THEN now() END)""",
+        id=rule_id,
+        user=user_id,
+        type=rule_type,
+        enabled=enabled,
+        max=30 if long_session else None,
+        rest=5 if long_session else None,
+        usage=None if long_session else 20,
+        window=None if long_session else 60,
+        deleted=deleted,
+    )
+    for package in app_packages:
+        run("INSERT INTO regla_app (regla_id, paquete_app) VALUES (:id, :app)", id=rule_id, app=package)
+    return rule_id
+
+
+def create_intervention(user_id: uuid.UUID, rule_ids: tuple[uuid.UUID, ...] = ()) -> uuid.UUID:
+    event_id, intervention_id = uuid.uuid4(), uuid.uuid4()
+    run(
+        """INSERT INTO evento_uso (evento_uso_id, usuario_id, paquete_app, inicio_sesion, fin_sesion,
+               fecha_ocurrencia, segundos_uso, aperturas, version_configuracion)
+           VALUES (:id, :user, 'com.app.ejemplo', '2026-10-09T14:00:00Z', '2026-10-09T14:30:00Z',
+               '2026-10-09T14:30:00Z', 60, 1, 1)""",
+        id=event_id,
+        user=user_id,
+    )
+    run(
+        """INSERT INTO intervencion (intervencion_id, usuario_id, evento_uso_id, por_limite_diario,
+               nivel_solicitado, nivel_aplicado)
+           VALUES (:id, :user, :event, false, 'SUAVE', 'SUAVE')""",
+        id=intervention_id,
+        user=user_id,
+        event=event_id,
+    )
+    for rule_id in rule_ids:
+        run(
+            "INSERT INTO intervencion_regla (intervencion_id, regla_id) VALUES (:id, :rule)",
+            id=intervention_id,
+            rule=rule_id,
+        )
+    return intervention_id
+
+
 def create_exercise(
     name: str,
     *,
