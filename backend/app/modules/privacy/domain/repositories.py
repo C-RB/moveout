@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.privacy.domain.entities import ConsentEvent, PrivacyRequest
+from app.modules.privacy.domain.entities import ConsentEvent, Notices, PrivacyRequest, Purpose, Terms
 
 
 class PrivacyRequestRepository(Protocol):
@@ -31,3 +31,11 @@ class ConsentRepository(Protocol):
     def desactivar_ubicacion(self, user_id: uuid.UUID) -> None: ...
 
     def retirar_seleccion_anterior(self, user_id: uuid.UUID) -> None: ...
+
+
+class NoticeRepository(Protocol):
+    def terminos(self) -> Terms | None:
+        """Los términos vigentes (los más recientes publicados)."""
+
+    def finalidades(self) -> list[Purpose]:
+        """La versión más reciente de cada finalidad, con sus tipos de dato."""
