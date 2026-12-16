@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.roulette.domain.entities import Spin
+from app.modules.roulette.domain.entities import Intervention, RewardDecision, Spin
 
 
 @dataclass(frozen=True)
@@ -36,3 +36,21 @@ class SpinRepository(Protocol):
 
     def add(self, spin: Spin, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         """Guarda el giro y su event_id en la misma transacción."""
+
+    def find_owned(self, user_id: uuid.UUID, spin_id: uuid.UUID) -> Spin | None:
+        """El giro, o None si no existe o su intervención es de otra persona."""
+
+    def latest_id(self, intervention_id: uuid.UUID) -> uuid.UUID: ...
+
+    def mark_accepted(self, spin_id: uuid.UUID) -> None: ...
+
+
+class InterventionRepository(Protocol):
+    def get(self, intervention_id: uuid.UUID) -> Intervention: ...
+
+    def set_state(self, intervention_id: uuid.UUID, state: str) -> None: ...
+
+    def add_decision(
+        self, user_id: uuid.UUID, intervention_id: uuid.UUID, spin_id: uuid.UUID, decision: RewardDecision
+    ) -> None:
+        """Una sola decisión por giro; queda en intervention.reward_decisions."""

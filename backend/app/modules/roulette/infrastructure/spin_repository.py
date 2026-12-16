@@ -123,3 +123,28 @@ class SqlSpinRepository:
                 "recibido": spin.validated_at,
             },
         )
+
+    def find_owned(self, user_id: uuid.UUID, spin_id: uuid.UUID) -> Spin | None:
+        row = self._session.scalars(
+            select(SpinRow)
+            .where(
+                SpinRow.giro_ruleta_id == spin_id,
+                SpinRow.intervencion_id.in_(
+                    text("SELECT intervencion_id FROM intervencion WHERE usuario_id = :usuario")
+                ),
+            )
+            .params(usuario=user_id)
+            .execution_options(populate_existing=True)
+        ).first()
+        return _to_entity(row) if row else None
+
+    def latest_id(self, intervention_id: uuid.UUID) -> uuid.UUID:
+        return self._session.scalar(
+            select(SpinRow.giro_ruleta_id)
+            .where(SpinRow.intervencion_id == intervention_id)
+            .order_by(SpinRow.numero_giro.desc())
+            .limit(1)
+        )
+
+    def mark_accepted(self, spin_id: uuid.UUID) -> None:
+        self._session.execute(update(SpinRow).where(SpinRow.giro_ruleta_id == spin_id).values(aceptado=True))
