@@ -108,6 +108,33 @@ def create_rule(
     return rule_id
 
 
+def create_intervention(user_id: uuid.UUID, rule_ids: tuple[uuid.UUID, ...] = ()) -> uuid.UUID:
+    event_id, intervention_id = uuid.uuid4(), uuid.uuid4()
+    run(
+        """INSERT INTO evento_uso (evento_uso_id, usuario_id, paquete_app, inicio_sesion, fin_sesion,
+               fecha_ocurrencia, segundos_uso, aperturas, version_configuracion)
+           VALUES (:id, :user, 'com.app.ejemplo', '2026-10-09T14:00:00Z', '2026-10-09T14:30:00Z',
+               '2026-10-09T14:30:00Z', 60, 1, 1)""",
+        id=event_id,
+        user=user_id,
+    )
+    run(
+        """INSERT INTO intervencion (intervencion_id, usuario_id, evento_uso_id, por_limite_diario,
+               nivel_solicitado, nivel_aplicado)
+           VALUES (:id, :user, :event, false, 'SUAVE', 'SUAVE')""",
+        id=intervention_id,
+        user=user_id,
+        event=event_id,
+    )
+    for rule_id in rule_ids:
+        run(
+            "INSERT INTO intervencion_regla (intervencion_id, regla_id) VALUES (:id, :rule)",
+            id=intervention_id,
+            rule=rule_id,
+        )
+    return intervention_id
+
+
 def create_exercise(
     name: str,
     *,

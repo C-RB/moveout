@@ -31,3 +31,6 @@ class RuleRepository(Protocol):
 
     def replace(self, rule: Rule, expected_version: int) -> bool:
         """False si la versión ya cambió o la regla se eliminó."""
+
+    def soft_delete(self, user_id: uuid.UUID, rule_id: uuid.UUID, expected_version: int) -> bool:
+        """False si la versión ya cambió o la regla ya estaba eliminada."""

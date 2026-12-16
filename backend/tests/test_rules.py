@@ -1,7 +1,7 @@
 import uuid
 
 import pytest
-from conftest import client_for, create_rule, create_user
+from conftest import client_for, create_intervention, create_rule, create_user
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -428,3 +428,84 @@ def test_editar_una_regla_inexistente_responde_404(client):
     response = patch(client, uuid.uuid4(), {"max_minutes": 45})
 
     assert response.status_code == 404
+
+
+def delete(client, rule_id, version: int | None = 1):
+    headers = {} if version is None else {"If-Match": f'"{version}"'}
+    return client.delete(f"{URL}/{rule_id}", headers=headers)
+
+
+def test_elimina_logicamente_y_deja_de_listarse(client, user_id):
+    rule_id = create_rule(user_id)
+    otra = create_rule(user_id)
+    antes = config_version(user_id) or 1
+
+    response = delete(client, rule_id)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert ids(client.get(URL)) == [str(otra)]
+    assert scalar(
+        "SELECT fecha_eliminacion IS NOT NULL FROM regla WHERE regla_id = :id", id=rule_id
+    ) is True
+    assert config_version(user_id) == antes + 1
+
+
+def test_eliminar_conserva_las_intervenciones_historicas(client, user_id):
+    rule_id = create_rule(user_id)
+    intervention_id = create_intervention(user_id, rule_ids=(rule_id,))
+
+    delete(client, rule_id)
+
+    assert scalar(
+        "SELECT count(*) FROM intervencion_regla WHERE intervencion_id = :id AND regla_id = :rule",
+        id=intervention_id, rule=rule_id,
+    ) == 1
+
+
+def test_una_regla_eliminada_ya_no_se_puede_editar_ni_eliminar(client, user_id):
+    rule_id = create_rule(user_id)
+    delete(client, rule_id)
+
+    assert patch(client, rule_id, {"max_minutes": 45}, version=2).status_code == 404
+    assert delete(client, rule_id, version=2).status_code == 404
+
+
+def test_eliminar_sin_if_match_responde_422(client, user_id):
+    rule_id = create_rule(user_id)
+
+    response = delete(client, rule_id, version=None)
+
+    assert response.status_code == 422
+    assert ids(client.get(URL)) == [str(rule_id)]
+
+
+def test_eliminar_con_una_version_vieja_responde_412(client, user_id):
+    rule_id = create_rule(user_id)
+    patch(client, rule_id, {"max_minutes": 45})
+
+    response = delete(client, rule_id, version=1)
+
+    assert response.status_code == 412
+    assert response.json()["error"]["code"] == "VERSION_CONFLICT"
+    assert ids(client.get(URL)) == [str(rule_id)]
+
+
+def test_no_elimina_reglas_de_otra_persona(client):
+    ajena = create_rule(create_user())
+
+    response = delete(client, ajena)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+    assert scalar("SELECT fecha_eliminacion IS NULL FROM regla WHERE regla_id = :id", id=ajena) is True
+
+
+def test_eliminar_una_regla_inexistente_responde_404(client):
+    assert delete(client, uuid.uuid4()).status_code == 404
+
+
+def test_eliminar_sin_token_responde_401(user_id):
+    rule_id = create_rule(user_id)
+
+    assert TestClient(app).delete(f"{URL}/{rule_id}", headers={"If-Match": '"1"'}).status_code == 401

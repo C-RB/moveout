@@ -60,3 +60,13 @@ def patch_rule(
     rule = service.update(user_id, rule_id, body.to_changes(), expected_version)
     response.headers["ETag"] = f'"{rule.version}"'
     return RuleResponse(data=RuleOut.from_rule(rule))
+
+
+@router.delete("/rules/{rule_id}", status_code=204)
+def delete_rule(
+    rule_id: uuid.UUID,
+    expected_version: int = Depends(parse_if_match),
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: RuleService = Depends(get_rule_service),
+):
+    service.delete(user_id, rule_id, expected_version)

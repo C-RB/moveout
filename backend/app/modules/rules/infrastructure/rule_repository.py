@@ -3,7 +3,7 @@ import json
 import uuid
 from dataclasses import astuple
 
-from sqlalchemy import delete, insert, select, text, tuple_, update
+from sqlalchemy import delete, func, insert, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.rules.domain.entities import Rule, RuleValues
@@ -136,6 +136,20 @@ class SqlRuleRepository:
         self._session.execute(delete(RuleAppRow).where(RuleAppRow.regla_id == rule.id))
         self._write_apps(rule.id, values.app_packages)
         return True
+
+    def soft_delete(self, user_id: uuid.UUID, rule_id: uuid.UUID, expected_version: int) -> bool:
+        # Borrado lógico: intervencion_regla la sigue referenciando en el historial.
+        statement = (
+            update(RuleRow)
+            .where(
+                RuleRow.regla_id == rule_id,
+                RuleRow.usuario_id == user_id,
+                RuleRow.version_registro == expected_version,
+                RuleRow.fecha_eliminacion.is_(None),
+            )
+            .values(fecha_eliminacion=func.now())
+        )
+        return self._session.execute(statement).rowcount > 0
 
     def _write_apps(self, rule_id: uuid.UUID, app_packages: list[str]) -> None:
         self._session.execute(

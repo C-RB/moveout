@@ -79,6 +79,16 @@ class RuleService:
         self._commit()
         return self._rules.get(user_id, rule_id)
 
+    def delete(self, user_id: uuid.UUID, rule_id: uuid.UUID, expected_version: int) -> None:
+        self._rules.lock_user(user_id)
+        rule = self._rules.get(user_id, rule_id)
+        if rule is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND")
+        if not self._rules.soft_delete(user_id, rule_id, expected_version):
+            raise ApiError(412, "VERSION_CONFLICT")
+        self._rules.incrementar_configuracion(user_id)
+        self._commit()
+
     def _find_previous(
         self, user_id: uuid.UUID, operation_id: uuid.UUID, values: RuleValues
     ) -> Rule | None:
