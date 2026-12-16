@@ -1,11 +1,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
 from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues, PendingLimit
-from app.modules.daily_limit.infrastructure.models import DailyLimitRow, PendingLimitRow
+from app.modules.daily_limit.domain.rules import DEFAULT_TIME_ZONE
+from app.modules.daily_limit.infrastructure.models import (
+    DailyLimitAppRow,
+    DailyLimitRow,
+    PendingLimitAppRow,
+    PendingLimitRow,
+)
 from app.shared.database import bloquear_usuario
 
 
@@ -77,3 +83,55 @@ class SqlDailyLimitRepository:
         # Borra también sus apps (ON DELETE CASCADE).
         self._session.execute(text("DELETE FROM limite_diario_pendiente WHERE usuario_id = :usuario"), parametros)
         return True
+
+    def time_zone(self, user_id: uuid.UUID) -> str:
+        zona = self._session.scalar(
+            text("SELECT zona_horaria FROM configuracion WHERE usuario_id = :usuario"), {"usuario": user_id}
+        )
+        return zona or DEFAULT_TIME_ZONE
+
+    def create(self, user_id: uuid.UUID, values: DailyLimitValues) -> None:
+        self._session.execute(
+            insert(DailyLimitRow).values(
+                usuario_id=user_id,
+                minutos_base=values.base_minutes,
+                hora_reinicio=values.reset_time,
+                extensiones_habilitadas=values.extensions_enabled,
+                max_extensiones_diarias=values.max_daily_extensions,
+            )
+        )
+        self._write_apps(DailyLimitAppRow, user_id, values.app_packages)
+
+    def schedule(self, user_id: uuid.UUID, pending: PendingLimit | None, expected_version: int) -> bool:
+        parametros = {"usuario": user_id, "version": expected_version}
+        # La pendiente es parte del recurso: tocar_registro sube la versión aunque no cambie ninguna columna.
+        tocada = self._session.execute(
+            text(
+                """UPDATE limite_diario SET version_registro = version_registro
+                    WHERE usuario_id = :usuario AND version_registro = :version"""
+            ),
+            parametros,
+        ).rowcount
+        if not tocada:
+            return False
+        self._session.execute(text("DELETE FROM limite_diario_pendiente WHERE usuario_id = :usuario"), parametros)
+        if pending is not None:
+            values = pending.values
+            self._session.execute(
+                insert(PendingLimitRow).values(
+                    usuario_id=user_id,
+                    minutos_base=values.base_minutes,
+                    hora_reinicio=values.reset_time,
+                    extensiones_habilitadas=values.extensions_enabled,
+                    max_extensiones_diarias=values.max_daily_extensions,
+                    vigente_desde=pending.effective_from,
+                )
+            )
+            self._write_apps(PendingLimitAppRow, user_id, values.app_packages)
+        return True
+
+    def _write_apps(self, model: type[DailyLimitAppRow | PendingLimitAppRow], user_id, packages) -> None:
+        if packages:
+            self._session.execute(
+                insert(model), [{"usuario_id": user_id, "paquete_app": package} for package in packages]
+            )

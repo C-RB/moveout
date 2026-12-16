@@ -1,8 +1,40 @@
 from datetime import datetime, time
+from typing import Annotated
 
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_serializer
 
 from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues
+
+
+MAX_PACKAGE_LENGTH = 255
+# Las columnas son smallint: un valor mayor fallaría en la base con un 500.
+MAX_SMALLINT = 32767
+
+PackageName = Annotated[StrictStr, Field(pattern=r"^[A-Za-z0-9_.]+$", max_length=MAX_PACKAGE_LENGTH)]
+# time del contrato: HH:mm en 24 horas, sin segundos.
+ResetTime = Annotated[StrictStr, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+
+
+class DailyLimitInput(BaseModel):
+    """Cuerpo de PUT: los cinco campos son obligatorios. Los rangos los valida el dominio."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    app_packages: list[PackageName]
+    base_minutes: Annotated[StrictInt, Field(le=MAX_SMALLINT)]
+    reset_time: ResetTime
+    active_break_extensions_enabled: StrictBool
+    max_daily_extensions: Annotated[StrictInt, Field(le=MAX_SMALLINT)]
+
+    def to_values(self) -> DailyLimitValues:
+        # Ordenadas como las devuelve la base, para comparar con lo guardado. Los duplicados se mantienen.
+        return DailyLimitValues(
+            app_packages=sorted(self.app_packages),
+            base_minutes=self.base_minutes,
+            reset_time=time.fromisoformat(self.reset_time),
+            extensions_enabled=self.active_break_extensions_enabled,
+            max_daily_extensions=self.max_daily_extensions,
+        )
 
 
 class DailyLimitConfigurationOut(BaseModel):

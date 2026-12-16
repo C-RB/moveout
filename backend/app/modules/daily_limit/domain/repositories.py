@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.daily_limit.domain.entities import DailyLimit
+from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues, PendingLimit
 
 
 class DailyLimitRepository(Protocol):
@@ -16,3 +16,12 @@ class DailyLimitRepository(Protocol):
 
     def apply_pending(self, user_id: uuid.UUID, now: datetime) -> bool:
         """Pasa a vigente la pendiente cuyo vigente_desde ya llegó. False si no había ninguna."""
+
+    def time_zone(self, user_id: uuid.UUID) -> str:
+        """Zona horaria vigente de la persona, o la por defecto si aún no tiene configuración."""
+
+    def create(self, user_id: uuid.UUID, values: DailyLimitValues) -> None:
+        """Primer guardado: queda vigente de inmediato, con versión 1."""
+
+    def schedule(self, user_id: uuid.UUID, pending: PendingLimit | None, expected_version: int) -> bool:
+        """Reemplaza la pendiente (None la cancela) y sube la versión. False si la versión cambió."""
