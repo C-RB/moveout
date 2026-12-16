@@ -1,0 +1,21 @@
+import uuid
+
+from fastapi import APIRouter, Depends
+
+from app.modules.roulette.api.dependencies import get_spin_service
+from app.modules.roulette.api.schemas import SpinRequest, SpinResponse
+from app.modules.roulette.application.spin_service import SpinService
+from app.shared.auth import current_user_id
+
+router = APIRouter()
+
+
+@router.post("/interventions/{intervention_id}/roulette/spins", response_model=SpinResponse, status_code=201)
+def spin_roulette(
+    intervention_id: uuid.UUID,
+    body: SpinRequest,
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: SpinService = Depends(get_spin_service),
+):
+    spin, ack = service.spin(user_id, intervention_id, body.event_id, body.occurred_at)
+    return SpinResponse.build(spin, ack)
