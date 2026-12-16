@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.modules.privacy.domain.entities import PrivacyRequest, PrivacyRequestValues
+from app.modules.privacy.domain.entities import Notices, PrivacyRequest, PrivacyRequestValues, Purpose, Terms
 from app.shared.schemas import AckOut, Instant
 
 PrivacyRequestType = Literal["ACCESS", "RECTIFICATION", "ERASURE", "OBJECTION", "PORTABILITY"]
@@ -136,3 +136,50 @@ class ConsentResult(BaseModel):
 
 class ConsentEventResponse(BaseModel):
     data: ConsentResult
+
+
+class TermsOut(BaseModel):
+    version: str
+    text: str
+
+    @classmethod
+    def from_terms(cls, terms: Terms) -> "TermsOut":
+        return cls(version=terms.version, text=terms.text)
+
+
+class PurposeOut(BaseModel):
+    code: str
+    version: str
+    text: str
+    optional: bool
+    data_types: list[str]
+    duration: str
+    third_party_disclosure: str | None
+
+    @classmethod
+    def from_purpose(cls, purpose: Purpose) -> "PurposeOut":
+        return cls(
+            code=purpose.code,
+            version=purpose.version,
+            text=purpose.text,
+            optional=purpose.optional,
+            data_types=purpose.data_types,
+            duration=purpose.duration,
+            third_party_disclosure=purpose.third_party_disclosure,
+        )
+
+
+class NoticesOut(BaseModel):
+    terms: TermsOut | None
+    purposes: list[PurposeOut]
+
+    @classmethod
+    def from_notices(cls, notices: Notices) -> "NoticesOut":
+        return cls(
+            terms=TermsOut.from_terms(notices.terms) if notices.terms else None,
+            purposes=[PurposeOut.from_purpose(purpose) for purpose in notices.purposes],
+        )
+
+
+class NoticesResponse(BaseModel):
+    data: NoticesOut

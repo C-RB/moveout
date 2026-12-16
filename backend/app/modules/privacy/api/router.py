@@ -2,18 +2,26 @@ import uuid
 
 from fastapi import APIRouter, Depends
 
-from app.modules.privacy.api.dependencies import get_consent_service, get_privacy_service
+from app.modules.privacy.api.dependencies import get_consent_service, get_notice_service, get_privacy_service
 from app.modules.privacy.api.schemas import (
     ConsentEventIn, ConsentEventResponse, ConsentListResponse, ConsentResult, ConsentState,
-    PrivacyRequestIn, PrivacyRequestOut, PrivacyRequestResponse,
+    NoticesOut, NoticesResponse, PrivacyRequestIn, PrivacyRequestOut, PrivacyRequestResponse,
 )
 from app.modules.privacy.application.consent_service import ConsentService
+from app.modules.privacy.application.notice_service import NoticeService
 from app.modules.privacy.application.privacy_service import PrivacyService
 from app.modules.privacy.domain.entities import ConsentEvent
 from app.shared.auth import current_user_id
 from app.shared.schemas import AckOut
 
 router = APIRouter()
+
+
+@router.get("/privacy/notices", response_model=NoticesResponse)
+def consultar_avisos(
+    service: NoticeService = Depends(get_notice_service),
+):
+    return NoticesResponse(data=NoticesOut.from_notices(service.avisos()))
 
 
 @router.post("/me/privacy-requests", response_model=PrivacyRequestResponse, status_code=202)
