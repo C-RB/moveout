@@ -15,9 +15,9 @@ Para publicar una versión futura:
 
 La aceptación de Términos no reemplaza el aviso de privacidad ni concede permisos de Android o consentimientos opcionales.
 
-## 2. SMTP (pospuesto)
+## 2. SMTP
 
-El envío de correo está desactivado en `.env.example` y en Docker Compose. Por ahora, `POST /api/v1/auth/password/forgot` responderá `503 EMAIL_DELIVERY_UNAVAILABLE`. Cuando se retome este trabajo, elige un proveedor y descomenta las variables SMTP en ambos archivos de configuración.
+Docker Compose pasa las variables SMTP del entorno a la API. El ejemplo las mantiene comentadas para evitar activar el envío sin credenciales. Sin `SMTP_HOST` y `SMTP_FROM_EMAIL`, `POST /api/v1/auth/password/forgot` responde `503 EMAIL_DELIVERY_UNAVAILABLE`.
 
 El backend envía correos salientes para restablecer contraseñas. No recibe ni procesa correo entrante. Para una demostración pequeña sin dominio propio se puede usar Gmail SMTP con una cuenta exclusiva del proyecto. Para envíos transaccionales con dominio propio también se puede usar Brevo. No se necesita ejecutar un servidor SMTP en Docker ni en la VPS.
 
@@ -25,9 +25,9 @@ El backend envía correos salientes para restablecer contraseñas. No recibe ni 
 
 1. Crea una cuenta Gmail exclusiva de MoveOut y activa la verificación en dos pasos.
 2. En [Contraseñas de aplicaciones de Google](https://myaccount.google.com/apppasswords), genera una contraseña de aplicación para MoveOut. Algunas cuentas de organizaciones o con Protección Avanzada no ofrecen esta opción. Consulta la [ayuda de Google](https://support.google.com/mail/answer/185833?hl=es).
-3. Cuando habilites SMTP, descomenta las variables en `docker-compose.yml` y configura el `.env` local o la bóveda de secretos. Usa la dirección completa de la cuenta como usuario y remitente. En `SMTP_PASSWORD` coloca la contraseña de aplicación, sin espacios.
+3. Configura el `.env` local o la bóveda de secretos. Usa la dirección completa de la cuenta como usuario y remitente. En `SMTP_PASSWORD` coloca la contraseña de aplicación de 16 caracteres, sin espacios.
 
-El ejemplo permanece comentado hasta que se decida habilitar el envío.
+El ejemplo permanece comentado para que cada entorno configure sus propias credenciales.
 
 ```dotenv
 # SMTP_HOST=smtp.gmail.com
@@ -44,7 +44,7 @@ Gmail admite STARTTLS en el puerto 587 según su [configuración SMTP](https://s
 
 ### Alternativa con Brevo
 
-Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito). Mantén las variables comentadas mientras SMTP esté pospuesto.
+Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito). Elige un solo proveedor para cada entorno.
 
 1. Crea una cuenta gratuita en Brevo y activa el envío de correos transaccionales.
 2. En **Configuración → SMTP y API**, genera una clave SMTP. Copia el login SMTP que muestra la cuenta y guarda la clave: se usa como contraseña SMTP. No uses la contraseña de la cuenta ni una clave API. Consulta la [guía oficial de SMTP de Brevo](https://help.brevo.com/hc/es/articles/7924908994450-Enviar-emails-transaccionales-con-Brevo-SMTP).
@@ -69,7 +69,7 @@ El puerto 587 usa STARTTLS. Para la configuración de Brevo no actives `SMTP_USE
 - No actives `SMTP_USE_SSL` y `SMTP_STARTTLS` a la vez; el backend rechaza esa combinación al iniciar.
 - No guardes secretos en `.env.example`, Compose versionado, documentación, logs ni commits.
 
-Después de descomentar las variables de Compose y configurar el proveedor elegido, recrea el servicio.
+Después de configurar el proveedor elegido en `.env`, recrea el servicio para aplicar las variables.
 
 ```powershell
 docker compose up -d --force-recreate api
