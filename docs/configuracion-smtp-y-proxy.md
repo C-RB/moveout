@@ -17,27 +17,30 @@ La aceptación de Términos no reemplaza el aviso de privacidad ni concede permi
 
 ## 2. Configurar SMTP
 
-Solicita al proveedor de correo host, puerto, remitente autorizado y credenciales SMTP. Para producción usa una contraseña de aplicación o credencial SMTP dedicada, con TLS, y limita su alcance al envío. No uses ni compartas la contraseña personal de una cuenta.
+El backend envía correos salientes para restablecer contraseñas. No recibe ni procesa correo entrante. Para el MVP se recomienda usar el plan gratuito de Brevo como relay SMTP; no se necesita ejecutar un servidor SMTP en Docker ni en la VPS. Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito).
 
-Agrega estas variables al `.env` local, ignorado por Git, o a la bóveda de secretos del entorno:
+### Preparar Brevo
+
+1. Crea una cuenta gratuita en Brevo y activa el envío de correos transaccionales.
+2. En **Configuración → SMTP y API**, genera una clave SMTP. Copia el login SMTP que muestra la cuenta y guarda la clave: se usa como contraseña SMTP. No uses la contraseña de la cuenta ni una clave API. Consulta la [guía oficial de SMTP de Brevo](https://help.brevo.com/hc/es/articles/7924908994450-Enviar-emails-transaccionales-con-Brevo-SMTP).
+3. Configura un remitente permitido en Brevo y usa su dirección en `SMTP_FROM_EMAIL`.
+4. Si todavía no tienes un dominio, Brevo puede reemplazar temporalmente el dominio del remitente por una dirección propia. Esto sirve para la demostración del MVP, pero el remitente será distinto al configurado y la entregabilidad puede ser menos consistente. Para un remitente propio y estable, autentica un dominio que controle el equipo o la institución; Brevo no permite autenticar direcciones públicas como Gmail o Yahoo. Revisa sus [requisitos de autenticación](https://help.brevo.com/hc/en-us/articles/16045394674066-Troubleshooting-Domain-authentication).
+
+Agrega estas variables al `.env` local, ignorado por Git, o a la bóveda de secretos del entorno. No compartas la clave ni la guardes en el repositorio:
 
 ```dotenv
-SMTP_HOST=smtp.proveedor.example
+SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
-SMTP_USERNAME=moveout-notificaciones@example.cl
-SMTP_PASSWORD=<secreto-entregado-por-el-proveedor>
-SMTP_FROM_EMAIL=moveout-notificaciones@example.cl
+SMTP_USERNAME=<login-SMTP-mostrado-en-Brevo>
+SMTP_PASSWORD=<clave-SMTP-generada-en-Brevo>
+SMTP_FROM_EMAIL=<remitente-configurado-en-Brevo>
 SMTP_USE_SSL=false
 SMTP_STARTTLS=true
 SMTP_TIMEOUT_SECONDS=10
 ```
 
-Requisitos de configuración:
+El puerto 587 usa STARTTLS. Para la configuración de Brevo no actives `SMTP_USE_SSL`; deja `SMTP_USE_SSL=false` y `SMTP_STARTTLS=true`. El backend permite omitir usuario y contraseña en otros relays, pero Brevo requiere el login SMTP y su clave.
 
-- `SMTP_HOST` y `SMTP_FROM_EMAIL` deben estar configurados para habilitar recuperación.
-- `SMTP_USERNAME` y `SMTP_PASSWORD` se configuran juntos o se dejan ambos vacíos.
-- Para STARTTLS, usa normalmente el puerto 587, `SMTP_USE_SSL=false` y `SMTP_STARTTLS=true`.
-- Para SMTPS, usa el puerto indicado por el proveedor (normalmente 465), `SMTP_USE_SSL=true` y `SMTP_STARTTLS=false`.
 - No actives `SMTP_USE_SSL` y `SMTP_STARTTLS` a la vez; el backend rechaza esa combinación al iniciar.
 - No guardes secretos en `.env.example`, Compose versionado, documentación, logs ni commits.
 
@@ -48,7 +51,7 @@ docker compose up -d --force-recreate api
 docker compose ps
 ```
 
-Prueba el envío con una cuenta y un buzón de prueba controlado. `POST /api/v1/auth/password/forgot` devuelve `503 EMAIL_DELIVERY_UNAVAILABLE` si SMTP no está configurado; cuando está configurado responde `202` para no revelar si el correo existe. El envío ocurre después de la respuesta, por lo que el `202` no garantiza que el proveedor haya entregado el mensaje: confirma recepción en el buzón de prueba. Ante un fallo de envío, el backend registra un mensaje genérico y no el correo ni el token.
+Prueba el envío con una cuenta ya registrada y un buzón que controles: `POST /api/v1/auth/password/forgot` con `{"email":"tu-correo-de-prueba"}`. El endpoint devuelve `503 EMAIL_DELIVERY_UNAVAILABLE` si SMTP no está configurado; con SMTP disponible responde `202` para no revelar si el correo existe. El mensaje se envía después de la respuesta y solo si la cuenta está registrada, por lo que el `202` no garantiza la entrega: confirma la recepción en el buzón y revisa el registro de actividad de Brevo. Ante un fallo, el backend registra un mensaje genérico y no el correo ni el token.
 
 ## 3. Límites que ya aplica el backend
 
