@@ -21,3 +21,17 @@ class CoverageEvent:
 class StoredCoverageEvent:
     event: CoverageEvent
     received_at: datetime
+
+
+@dataclass(frozen=True)
+class UsageEvent:
+    event_id: uuid.UUID
+    occurred_at: datetime
+    app_package: str
+    session_started_at: datetime
+    session_ended_at: datetime
+    usage_seconds: int
+    openings: int
+    config_version: int
+    received_at: datetime
+    local_intervention_id: uuid.UUID | None

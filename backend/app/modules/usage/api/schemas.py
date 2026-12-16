@@ -1,10 +1,14 @@
+import re
 import uuid
+from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationInfo, field_serializer, field_validator
 
-from app.modules.usage.domain.entities import CoverageEvent
-from app.shared.schemas import Instant
+from app.modules.usage.domain.entities import CoverageEvent, UsageEvent
+from app.shared.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from app.shared.schemas import Instant, PaginationOut
 
 # Topes de la base: sobrepasarlos daría un error interno en vez de un 422.
 MAX_PACKAGE_LENGTH = 255
@@ -35,3 +39,53 @@ class CoverageEventIn(BaseModel):
 
     def to_event(self, user_id: uuid.UUID) -> CoverageEvent:
         return CoverageEvent(user_id=user_id, **self.model_dump())
+
+
+class FiltrosHistorialUso(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    desde: Instant = Field(alias="from")
+    hasta: Instant = Field(alias="to")
+    app_package: str | None = Field(
+        default=None,
+        pattern=r"^(?:android|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+)$",
+        description="Identificador de aplicación de Android o paquete del sistema `android`.",
+    )
+    limit: int = Field(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT)
+    cursor: str | None = None
+
+    @field_validator("limit", mode="before")
+    @classmethod
+    def validar_entero(cls, valor: object) -> object:
+        if isinstance(valor, str) and not re.fullmatch(r"[+-]?[0-9]+", valor):
+            raise ValueError("El límite debe ser un entero sin decimales")
+        return valor
+
+
+class UsageEventOut(BaseModel):
+    event_id: uuid.UUID
+    occurred_at: datetime
+    app_package: str
+    session_started_at: datetime
+    session_ended_at: datetime
+    usage_seconds: int
+    openings: int
+    config_version: int
+    received_at: datetime
+    local_intervention_id: uuid.UUID = Field(default=None)
+
+    @field_serializer("occurred_at", "session_started_at", "session_ended_at", "received_at")
+    def serializar_en_utc(self, instante: datetime) -> datetime:
+        return instante.astimezone(UTC)
+
+    @classmethod
+    def desde_evento(cls, evento: UsageEvent) -> "UsageEventOut":
+        datos = asdict(evento)
+        if evento.local_intervention_id is None:
+            del datos["local_intervention_id"]
+        return cls(**datos)
+
+
+class HistorialUsoOut(BaseModel):
+    data: list[UsageEventOut]
+    pagination: PaginationOut
