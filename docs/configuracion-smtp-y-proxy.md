@@ -4,22 +4,26 @@ Esta guía corresponde al backend MoveOut en Docker Compose. El repositorio conf
 
 ## 1. Publicar la versión de Términos
 
-La versión candidata inicial es `2026-12-15`; el borrador está en [Términos y Condiciones v1](terminos-condiciones-v1.md). La API exige que `CURRENT_TERMS_VERSION` coincida con una fila de `version_terminos`. No configures la variable ni habilites el registro hasta que el borrador esté revisado, los campos pendientes estén completos y el texto exacto esté publicado en esa tabla. Si la variable apunta a una fila inexistente, el registro falla con `500 TERMS_VERSION_UNAVAILABLE`.
+La versión vigente del MVP es `2026-12-15`; el texto está en [Términos y Condiciones v1](terminos-condiciones-v1.md). La migración `0004` lo publica en `version_terminos` y `.env.example` configura `CURRENT_TERMS_VERSION=2026-12-15`. El registro solicita que cada persona acepte esa versión. Los campos pendientes del texto deben completarse antes de un lanzamiento público. Si la versión configurada no existe en la tabla, el registro falla con `500 TERMS_VERSION_UNAVAILABLE`.
 
-Al publicar la versión aprobada:
+Para publicar una versión futura:
 
-1. Inserta el texto final, sin cambios, en `version_terminos.version_terminos` y `version_terminos.texto` con el identificador `2026-12-15`.
-2. Configura `CURRENT_TERMS_VERSION=2026-12-15` en el entorno del servicio API.
-3. Recrea el contenedor API y confirma que el cliente presenta y envía ese mismo identificador como `terms_version`.
-4. No edites una fila ya aceptada por usuarios. Para cualquier cambio del texto, publica un nuevo identificador y apunta la variable a esa versión.
+1. Agrega una migración que inserte el texto aprobado en `version_terminos` con un identificador nuevo.
+2. Configura `CURRENT_TERMS_VERSION` con ese identificador en el entorno de la API.
+3. Recrea la API y confirma que el cliente presenta y envía ese mismo identificador como `terms_version`.
+4. No edites una fila ya aceptada por usuarios.
 
 La aceptación de Términos no reemplaza el aviso de privacidad ni concede permisos de Android o consentimientos opcionales.
 
-## 2. Configurar SMTP
+## 2. SMTP (pospuesto)
+
+El envío de correo está desactivado en `.env.example` y en Docker Compose. Por ahora, `POST /api/v1/auth/password/forgot` responderá `503 EMAIL_DELIVERY_UNAVAILABLE`. Cuando se retome este trabajo, descomenta las variables SMTP y completa los pasos siguientes.
 
 El backend envía correos salientes para restablecer contraseñas. No recibe ni procesa correo entrante. Para el MVP se recomienda usar el plan gratuito de Brevo como relay SMTP; no se necesita ejecutar un servidor SMTP en Docker ni en la VPS. Brevo ofrece hasta 300 envíos diarios en su plan gratuito, sujeto a la activación de la cuenta y del servicio transaccional. Revisa sus [límites vigentes](https://help.brevo.com/hc/es/articles/208580669-FAQ-Cu%C3%A1les-son-los-l%C3%ADmites-del-plan-Gratuito).
 
 ### Preparar Brevo
+
+Los pasos quedan como referencia para retomarlos después. Mantén las variables comentadas mientras SMTP esté pospuesto.
 
 1. Crea una cuenta gratuita en Brevo y activa el envío de correos transaccionales.
 2. En **Configuración → SMTP y API**, genera una clave SMTP. Copia el login SMTP que muestra la cuenta y guarda la clave: se usa como contraseña SMTP. No uses la contraseña de la cuenta ni una clave API. Consulta la [guía oficial de SMTP de Brevo](https://help.brevo.com/hc/es/articles/7924908994450-Enviar-emails-transaccionales-con-Brevo-SMTP).
@@ -29,14 +33,14 @@ El backend envía correos salientes para restablecer contraseñas. No recibe ni 
 Agrega estas variables al `.env` local, ignorado por Git, o a la bóveda de secretos del entorno. No compartas la clave ni la guardes en el repositorio:
 
 ```dotenv
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_USERNAME=<login-SMTP-mostrado-en-Brevo>
-SMTP_PASSWORD=<clave-SMTP-generada-en-Brevo>
-SMTP_FROM_EMAIL=<remitente-configurado-en-Brevo>
-SMTP_USE_SSL=false
-SMTP_STARTTLS=true
-SMTP_TIMEOUT_SECONDS=10
+# SMTP_HOST=smtp-relay.brevo.com
+# SMTP_PORT=587
+# SMTP_USERNAME=<login-SMTP-mostrado-en-Brevo>
+# SMTP_PASSWORD=<clave-SMTP-generada-en-Brevo>
+# SMTP_FROM_EMAIL=<remitente-configurado-en-Brevo>
+# SMTP_USE_SSL=false
+# SMTP_STARTTLS=true
+# SMTP_TIMEOUT_SECONDS=10
 ```
 
 El puerto 587 usa STARTTLS. Para la configuración de Brevo no actives `SMTP_USE_SSL`; deja `SMTP_USE_SSL=false` y `SMTP_STARTTLS=true`. El backend permite omitir usuario y contraseña en otros relays, pero Brevo requiere el login SMTP y su clave.

@@ -1,8 +1,8 @@
 # Términos y Condiciones de MoveOut
 
-**Versión candidata:** `2026-12-15`
+**Versión vigente del MVP:** `2026-12-15`
 
-**Estado:** borrador; requiere revisión del equipo y asesoría legal antes de publicarse.
+**Estado:** activa para el MVP. Los datos de contacto y el aviso de privacidad aún deben completarse antes de un lanzamiento público.
 
 ## 1. Sobre MoveOut
 
@@ -38,8 +38,8 @@ Algunas funciones requieren conexión, como crear o recuperar una cuenta. Cuando
 
 Cada texto publicado tiene una versión. Si cambian estos términos, MoveOut publica una nueva versión y conserva el registro de las aceptaciones anteriores. No se modifica el texto de una versión ya aceptada.
 
-## Antes de publicar
+## Antes de un lanzamiento público
 
-Completar los campos entre corchetes, revisar los plazos y el aviso de privacidad contra las prácticas reales del servicio, e identificar a los proveedores que corresponda. Tras la revisión, publicar el texto aprobado en `version_terminos` y configurar `CURRENT_TERMS_VERSION=2026-12-15`. No activar esta versión mientras siga en borrador.
+Completar los campos entre corchetes, revisar los plazos y el aviso de privacidad contra las prácticas reales del servicio e identificar a los proveedores que corresponda. No edites el texto de `2026-12-15` después de que existan aceptaciones: publica una nueva versión y actualiza `CURRENT_TERMS_VERSION`.
 
-Este borrador sigue el alcance de la SRS rev. 2.1, en particular OTR-05 a OTR-09. La SRS cita la [Ley 19.628](https://www.bcn.cl/leychile/navegar?idNorma=141599) y la [Ley 21.719](https://www.bcn.cl/leychile/navegar?idNorma=1209272).
+Esta versión sigue el alcance de la SRS rev. 2.1, en particular OTR-05 a OTR-09. La SRS cita la [Ley 19.628](https://www.bcn.cl/leychile/navegar?idNorma=141599) y la [Ley 21.719](https://www.bcn.cl/leychile/navegar?idNorma=1209272).
