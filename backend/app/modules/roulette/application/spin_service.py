@@ -33,6 +33,14 @@ class SpinService:
     ) -> tuple[Spin, Acknowledgement]:
         # El bloqueo hace atómicos el conteo y el índice: dos giros simultáneos no comparten índice.
         self._spins.lock_user(user_id)
+
+        # Un reintento devuelve el giro original aunque ya no queden giros o la intervención se haya cerrado.
+        previous = self._spins.find_previous(user_id, event_id, intervention_id, occurred_at)
+        if previous is not None:
+            if not previous.same_request:
+                raise ApiError(409, "IDEMPOTENCY_CONFLICT")
+            return self._spins.get(previous.spin_id), Acknowledgement(event_id, "DUPLICATE", previous.received_at)
+
         state = self._spins.intervention_state(user_id, intervention_id)
         if state is None:
             raise ApiError(404, "RESOURCE_NOT_FOUND")
@@ -54,6 +62,6 @@ class SpinService:
             accepted=False,
             discarded=False,
         )
-        self._spins.add(spin)
+        self._spins.add(spin, user_id, event_id)
         self._commit()
         return spin, Acknowledgement(event_id, "ACCEPTED", validated_at)

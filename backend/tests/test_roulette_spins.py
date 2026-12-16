@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from conftest import app, create_intervention, create_user, run
+from conftest import app, client_for, create_intervention, create_user, run
 from app.modules.roulette.application import spin_service
 from app.shared.database import engine
 
@@ -155,3 +155,77 @@ def test_giro_sin_token_responde_401(user_id):
     response = TestClient(app).post(url(create_intervention(user_id)), json={})
 
     assert response.status_code == 401
+
+
+# --- Idempotencia por event_id ---
+
+def test_un_reintento_devuelve_el_mismo_giro_sin_consumir_otro(client, user_id, draws):
+    intervention_id = create_intervention(user_id)
+    event_id = uuid.uuid4()
+    first = spin(client, intervention_id, event_id).json()["data"]
+
+    response = spin(client, intervention_id, event_id)
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["spin"] == first["spin"]
+    assert data["ack"] == {**first["ack"], "status": "DUPLICATE"}
+    assert stored_spins(intervention_id) == [(1, False, False)]
+
+
+def test_un_reintento_tras_el_tercer_giro_no_responde_409(client, user_id, draws):
+    intervention_id = create_intervention(user_id)
+    event_id = uuid.uuid4()
+    spin(client, intervention_id)
+    spin(client, intervention_id)
+    third = spin(client, intervention_id, event_id).json()["data"]["spin"]
+
+    response = spin(client, intervention_id, event_id)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["spin"]["id"] == third["id"]
+
+
+def test_un_reintento_de_un_giro_descartado_lo_devuelve_tal_cual(client, user_id, draws):
+    intervention_id = create_intervention(user_id)
+    event_id = uuid.uuid4()
+    first = spin(client, intervention_id, event_id).json()["data"]["spin"]
+    spin(client, intervention_id)
+
+    response = spin(client, intervention_id, event_id)
+
+    assert response.json()["data"]["spin"]["id"] == first["id"]
+    assert len(stored_spins(intervention_id)) == 2
+
+
+def test_reusar_el_event_id_con_otra_intervencion_responde_409(client, user_id, draws):
+    event_id = uuid.uuid4()
+    spin(client, create_intervention(user_id), event_id)
+    other = create_intervention(user_id)
+
+    response = spin(client, other, event_id)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert stored_spins(other) == []
+
+
+def test_reusar_el_event_id_con_otro_occurred_at_responde_409(client, user_id, draws):
+    intervention_id = create_intervention(user_id)
+    event_id = uuid.uuid4()
+    spin(client, intervention_id, event_id)
+
+    response = client.post(
+        url(intervention_id), json={"event_id": str(event_id), "occurred_at": "2026-10-09T16:00:00Z"}
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+def test_el_mismo_event_id_de_otra_persona_no_choca(client, user_id, draws):
+    event_id = uuid.uuid4()
+    other = create_user()
+    spin(client_for(other), create_intervention(other), event_id)
+
+    assert spin(client, create_intervention(user_id), event_id).status_code == 201
