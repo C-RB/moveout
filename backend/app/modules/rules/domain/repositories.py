@@ -28,3 +28,6 @@ class RuleRepository(Protocol):
         """Regla creada con ese operation_id y si la solicitud coincide con la original."""
 
     def add(self, rule: Rule, operation_id: uuid.UUID) -> None: ...
+
+    def replace(self, rule: Rule, expected_version: int) -> bool:
+        """False si la versión ya cambió o la regla se eliminó."""

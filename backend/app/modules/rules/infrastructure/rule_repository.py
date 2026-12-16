@@ -3,7 +3,7 @@ import json
 import uuid
 from dataclasses import astuple
 
-from sqlalchemy import insert, select, text, tuple_
+from sqlalchemy import delete, insert, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.rules.domain.entities import Rule, RuleValues
@@ -99,10 +99,7 @@ class SqlRuleRepository:
                 minutos_ventana=values.window_minutes,
             )
         )
-        self._session.execute(
-            insert(RuleAppRow),
-            [{"regla_id": rule.id, "paquete_app": app} for app in values.app_packages],
-        )
+        self._write_apps(rule.id, values.app_packages)
         self._session.execute(
             insert(IdempotentOperationRow).values(
                 usuario_id=rule.user_id,
@@ -113,3 +110,35 @@ class SqlRuleRepository:
             )
         )
         self._session.flush()
+
+    def replace(self, rule: Rule, expected_version: int) -> bool:
+        # Filtrar por versión hace atómico el If-Match; el trigger sube versión y fecha.
+        values = rule.values
+        statement = (
+            update(RuleRow)
+            .where(
+                RuleRow.regla_id == rule.id,
+                RuleRow.usuario_id == rule.user_id,
+                RuleRow.version_registro == expected_version,
+                RuleRow.fecha_eliminacion.is_(None),
+            )
+            .values(
+                tipo_regla=values.type,
+                habilitada=values.enabled,
+                minutos_maximos=values.max_minutes,
+                minutos_descanso=values.rest_minutes,
+                minutos_uso_maximo=values.max_usage_minutes,
+                minutos_ventana=values.window_minutes,
+            )
+        )
+        if self._session.execute(statement).rowcount == 0:
+            return False
+        self._session.execute(delete(RuleAppRow).where(RuleAppRow.regla_id == rule.id))
+        self._write_apps(rule.id, values.app_packages)
+        return True
+
+    def _write_apps(self, rule_id: uuid.UUID, app_packages: list[str]) -> None:
+        self._session.execute(
+            insert(RuleAppRow),
+            [{"regla_id": rule_id, "paquete_app": app} for app in app_packages],
+        )

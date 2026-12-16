@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from app.modules.rules.domain.entities import Rule, RuleValues
@@ -14,6 +14,12 @@ from app.shared.pagination import decode_cursor, encode_cursor
 class RulePage:
     rules: list[Rule]
     next_cursor: str | None
+
+
+def _require_valid(values: RuleValues) -> None:
+    problems = find_rule_problems(values)
+    if problems:
+        raise ApiError(422, "VALIDATION_ERROR", problems)
 
 
 class RuleService:
@@ -40,9 +46,7 @@ class RuleService:
         if previous is not None:
             return previous, False
 
-        problems = find_rule_problems(values)
-        if problems:
-            raise ApiError(422, "VALIDATION_ERROR", problems)
+        _require_valid(values)
         rule = Rule(
             id=uuid.uuid4(),
             user_id=user_id,
@@ -54,6 +58,26 @@ class RuleService:
         self._rules.incrementar_configuracion(user_id)
         self._commit()
         return self._rules.get(user_id, rule.id), True
+
+    def update(
+        self, user_id: uuid.UUID, rule_id: uuid.UUID, changes: dict, expected_version: int
+    ) -> Rule:
+        self._rules.lock_user(user_id)
+        rule = self._rules.get(user_id, rule_id)
+        if rule is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND")
+        if rule.version != expected_version:
+            raise ApiError(412, "VERSION_CONFLICT")
+        # Se valida el estado final: cambiar de tipo exige enviar en null los parámetros del anterior.
+        values = replace(rule.values, **changes)
+        _require_valid(values)
+        if values == rule.values:
+            return rule
+        if not self._rules.replace(replace(rule, values=values), expected_version):
+            raise ApiError(412, "VERSION_CONFLICT")
+        self._rules.incrementar_configuracion(user_id)
+        self._commit()
+        return self._rules.get(user_id, rule_id)
 
     def _find_previous(
         self, user_id: uuid.UUID, operation_id: uuid.UUID, values: RuleValues

@@ -300,3 +300,131 @@ def test_crear_sin_token_responde_401():
 
     assert response.status_code == 401
     assert stored_rules() == 0
+
+
+def patch(client, rule_id, changes: dict, version: int | str | None = 1):
+    headers = {} if version is None else {"If-Match": f'"{version}"'}
+    return client.patch(f"{URL}/{rule_id}", json=changes, headers=headers)
+
+
+def test_edita_parcialmente_sube_la_version_y_devuelve_el_etag(client, user_id):
+    rule_id = create_rule(user_id)
+    antes = config_version(user_id) or 1
+
+    response = patch(client, rule_id, {"max_minutes": 45})
+
+    assert response.status_code == 200
+    rule = response.json()["data"]
+    assert (rule["max_minutes"], rule["rest_minutes"], rule["version"]) == (45, 5, 2)
+    assert response.headers["ETag"] == '"2"'
+    assert config_version(user_id) == antes + 1
+
+
+def test_pausa_y_reactiva_una_regla(client, user_id):
+    rule_id = create_rule(user_id)
+
+    pausada = patch(client, rule_id, {"enabled": False}).json()["data"]
+    reactivada = patch(client, rule_id, {"enabled": True}, version=2).json()["data"]
+
+    assert (pausada["enabled"], reactivada["enabled"], reactivada["version"]) == (False, True, 3)
+    assert ids(client.get(URL, params={"enabled": "true"})) == [str(rule_id)]
+
+
+def test_reemplaza_las_apps_de_la_regla(client, user_id):
+    rule_id = create_rule(user_id)
+
+    response = patch(client, rule_id, {"app_packages": ["com.z.ejemplo", "com.b.ejemplo"]})
+
+    assert response.json()["data"]["app_packages"] == ["com.b.ejemplo", "com.z.ejemplo"]
+
+
+def test_cambia_de_tipo_con_los_campos_del_nuevo_y_retirando_los_anteriores(client, user_id):
+    rule_id = create_rule(user_id, "LONG_SESSION")
+
+    response = patch(client, rule_id, {
+        "type": "FREQUENT_USE", "max_minutes": None, "rest_minutes": None,
+        "max_usage_minutes": 20, "window_minutes": 90,
+    })
+
+    assert response.status_code == 200
+    rule = response.json()["data"]
+    assert (rule["type"], rule["max_usage_minutes"], rule["window_minutes"]) == ("FREQUENT_USE", 20, 90)
+    assert "max_minutes" not in rule
+
+
+@pytest.mark.parametrize("changes, field, issue", [
+    ({"type": "FREQUENT_USE", "max_usage_minutes": 20, "window_minutes": 90}, "max_minutes",
+     "not_allowed_for_type"),
+    ({"type": "FREQUENT_USE", "max_minutes": None, "rest_minutes": None, "window_minutes": 90},
+     "max_usage_minutes", "required"),
+    ({"rest_minutes": None}, "rest_minutes", "required"),
+    ({"max_minutes": 0}, "max_minutes", "too_small"),
+    ({"window_minutes": 60}, "window_minutes", "not_allowed_for_type"),
+    ({"app_packages": []}, "app_packages", "empty"),
+    ({"app_packages": ["com.app.ejemplo", "com.app.ejemplo"]}, "app_packages", "duplicated"),
+])
+def test_valida_el_estado_final_de_la_regla(client, user_id, changes, field, issue):
+    rule_id = create_rule(user_id, "LONG_SESSION")
+
+    response = patch(client, rule_id, changes)
+
+    assert response.status_code == 422
+    assert {"field": field, "issue": issue} in response.json()["error"]["details"]
+    assert scalar("SELECT version_registro FROM regla WHERE regla_id = :id", id=rule_id) == 1
+
+
+@pytest.mark.parametrize("changes", [
+    {}, {"type": None}, {"enabled": None}, {"app_packages": None}, {"max_openings": 3},
+    {"enabled": "false"}, {"max_minutes": 40000},
+])
+def test_rechaza_patch_vacio_o_mal_formado(client, user_id, changes):
+    response = patch(client, create_rule(user_id), changes)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_sin_if_match_responde_422(client, user_id):
+    response = patch(client, create_rule(user_id), {"max_minutes": 45}, version=None)
+
+    assert response.status_code == 422
+    assert {"field": "If-Match", "issue": "required"} in response.json()["error"]["details"]
+
+
+def test_con_una_version_vieja_responde_412_sin_cambiar_nada(client, user_id):
+    rule_id = create_rule(user_id)
+    patch(client, rule_id, {"max_minutes": 45})
+
+    response = patch(client, rule_id, {"max_minutes": 50}, version=1)
+
+    assert response.status_code == 412
+    assert response.json()["error"]["code"] == "VERSION_CONFLICT"
+    assert scalar("SELECT minutos_maximos FROM regla WHERE regla_id = :id", id=rule_id) == 45
+
+
+def test_un_patch_sin_cambios_efectivos_no_sube_la_version(client, user_id):
+    rule_id = create_rule(user_id)
+    antes = config_version(user_id)
+
+    response = patch(client, rule_id, {"max_minutes": 30, "enabled": True})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["version"] == 1
+    assert config_version(user_id) == antes
+
+
+@pytest.mark.parametrize("propia, eliminada", [(False, False), (True, True)])
+def test_no_edita_reglas_ajenas_ni_eliminadas(client, user_id, propia, eliminada):
+    rule_id = create_rule(user_id if propia else create_user(), deleted=eliminada)
+
+    response = patch(client, rule_id, {"max_minutes": 45})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+    assert scalar("SELECT minutos_maximos FROM regla WHERE regla_id = :id", id=rule_id) == 30
+
+
+def test_editar_una_regla_inexistente_responde_404(client):
+    response = patch(client, uuid.uuid4(), {"max_minutes": 45})
+
+    assert response.status_code == 404
