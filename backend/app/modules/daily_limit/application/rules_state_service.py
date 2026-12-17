@@ -39,7 +39,11 @@ class RulesStateService:
     def get(self, user_id: uuid.UUID) -> RulesState:
         # Si una pendiente ya debía regir, la aplica y la guarda, como GET /me/daily-limit.
         self._daily_limits.get(user_id)
-        quota = self._quota.today(user_id, self._now())
+        return self.read(user_id, self._now())
+
+    def read(self, user_id: uuid.UUID, now: datetime) -> RulesState:
+        """El estado en `now` sin escribir nada; una pendiente vencida se cuenta como vigente."""
+        quota = self._quota.today(user_id, now)
         return RulesState(
             day=quota.day,
             balance=quota.balance,
