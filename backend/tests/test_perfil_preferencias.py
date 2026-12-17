@@ -113,5 +113,5 @@ def test_reinicio_dst_elige_instante_determinista():
         datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc), "America/New_York", time(1, 30)
     )
 
-    assert inexistente == datetime(2026, 3, 8, 7, 0, tzinfo=timezone.utc)
-    assert repetida == datetime(2026, 11, 1, 6, 30, tzinfo=timezone.utc)
+    assert inexistente == datetime(2026, 3, 8, 7, 30, tzinfo=timezone.utc)
+    assert repetida == datetime(2026, 11, 1, 5, 30, tzinfo=timezone.utc)

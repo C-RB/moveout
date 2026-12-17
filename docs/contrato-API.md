@@ -305,7 +305,7 @@
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; si no existe límite, se usa 00:00. `effective_from` es UTC. El primer acceso a configuración en o después de ese instante aplica el cambio una sola vez, dentro de una transacción. Para una hora DST repetida se elige la segunda ocurrencia; para una hora inexistente se usa el primer minuto local válido posterior. No se regeneran recompensas al cambiar zona. |
+| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; si no existe límite, se usa 00:00. `effective_from` es UTC. El primer acceso a configuración en o después de ese instante aplica el cambio una sola vez, dentro de una transacción. Para una hora DST repetida se elige la primera ocurrencia; una hora inexistente se desplaza por la duración del salto, igual que el día lógico. No se regeneran recompensas al cambiar zona. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -332,7 +332,7 @@
 | **Cuerpo de solicitud** | {intervention_level?:Level, time_zone?:zone}, con al menos un campo no nulo e If-Match. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | `If-Match` obligatorio con versión entre comillas. El nivel cambia inmediatamente. Zona IANA válida: se programa al próximo reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; sin límite, se usa 00:00. Un cambio pendiente puede reemplazarse o cancelarse enviando la zona actualmente efectiva. Su aplicación diferida es transaccional e incrementa la revisión global de configuración; programarlo no la incrementa. `effective_from` es UTC. Resolución DST: segunda ocurrencia para una hora repetida y primer minuto local válido posterior para una inexistente. No se regeneran recompensas. El ETag por recurso avanza ante cambios efectivos o del cambio pendiente. |
+| **Reglas y validaciones** | `If-Match` obligatorio con versión entre comillas. El nivel cambia inmediatamente. Zona IANA válida: se programa al próximo reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; sin límite, se usa 00:00. Un cambio pendiente puede reemplazarse o cancelarse enviando la zona actualmente efectiva. Su aplicación diferida es transaccional e incrementa la revisión global de configuración; programarlo no la incrementa. `effective_from` es UTC. Resolución DST: primera ocurrencia para una hora repetida y desplazamiento por la duración del salto para una inexistente, igual que el día lógico. No se regeneran recompensas. El ETag por recurso avanza ante cambios efectivos o del cambio pendiente. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
