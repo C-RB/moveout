@@ -1,12 +1,21 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import app, create_context, create_exercise, create_rule, create_user, run
 from app.modules.contexts.application.context_service import ContextService
 
 URL = "/api/v1/me/sync-state"
+
+
+@pytest.fixture
+def user_id():
+    usuario = create_user()
+    run("INSERT INTO configuracion (usuario_id, zona_horaria) VALUES (:user, 'America/Santiago')", user=usuario)
+    run("INSERT INTO version_configuracion_usuario (usuario_id) VALUES (:user)", user=usuario)
+    return usuario
 
 
 def test_sin_datos_entrega_una_instantanea_con_valores_por_defecto(client, user_id):
@@ -16,11 +25,13 @@ def test_sin_datos_entrega_una_instantanea_con_valores_por_defecto(client, user_
 
     assert response.status_code == 200
     data = response.json()["data"]
-    # settings llega cuando el módulo de cuentas esté en develop.
     assert set(data) == {
-        "daily_limit", "contexts", "active_context", "rules", "rules_state",
+        "settings", "daily_limit", "contexts", "active_context", "rules", "rules_state",
         "exercise_preferences", "config_version", "server_time", "day",
     }
+    assert data["settings"]["intervention_level"] == "SUAVE"
+    assert data["settings"]["time_zone"] == "America/Santiago"
+    assert data["settings"]["pending"] is None
     assert (data["daily_limit"]["version"], data["daily_limit"]["app_packages"]) == (0, [])
     assert (data["contexts"], data["rules"], data["exercise_preferences"]) == ([], [], [])
     assert data["active_context"] == {"context_id": None, "source": None, "occurred_at": None}
@@ -28,6 +39,23 @@ def test_sin_datos_entrega_una_instantanea_con_valores_por_defecto(client, user_
     server_time = datetime.fromisoformat(data["server_time"].replace("Z", "+00:00"))
     assert before - timedelta(seconds=1) <= server_time <= datetime.now(timezone.utc)
     assert data["day"] == data["rules_state"]["day"]
+
+
+def test_sincroniza_preferencias_pendientes_y_aplica_zona_vencida(client, user_id):
+    respuesta = client.patch(
+        "/api/v1/me/settings", headers={"If-Match": '"1"'}, json={"time_zone": "Europe/Madrid"},
+    )
+    assert respuesta.status_code == 200
+    pendiente = client.get(URL).json()["data"]
+    assert pendiente["settings"] == respuesta.json()["data"]
+    assert pendiente["config_version"] == 1
+
+    run("UPDATE configuracion_pendiente SET vigente_desde = now() - interval '1 minute' WHERE usuario_id = :user", user=user_id)
+    aplicado = client.get(URL).json()["data"]
+    assert aplicado["settings"]["time_zone"] == "Europe/Madrid"
+    assert aplicado["settings"]["pending"] is None
+    assert aplicado["day"]["time_zone"] == "Europe/Madrid"
+    assert aplicado["config_version"] == 2
 
 
 def test_reune_la_configuracion_de_cada_modulo(client, user_id):
