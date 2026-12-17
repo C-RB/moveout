@@ -2,17 +2,21 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, Path, Query, Request
 from pydantic import BeforeValidator
 
-from app.modules.interventions.api.dependencies import obtener_consultas
-from app.modules.interventions.api.schemas import ErrorResponse, InterventionListOut, InterventionOut, InterventionResponse
+from app.modules.interventions.api.dependencies import obtener_consultas, obtener_registro
+from app.modules.interventions.api.schemas import (
+    ErrorResponse, InterventionEventIn, InterventionEventOut, InterventionEventResponse,
+    InterventionListOut, InterventionOut, InterventionResponse, UUIDContrato,
+)
 from app.modules.interventions.application.consultar import ConsultarIntervenciones
-from app.modules.interventions.domain.entities import InterventionState
+from app.modules.interventions.application.registrar import RegistrarEvento
+from app.modules.interventions.domain.entities import InterventionEvent, InterventionState
 from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
 from app.shared.pagination import DEFAULT_LIMIT, MAX_LIMIT
-from app.shared.schemas import Instant, PaginationOut
+from app.shared.schemas import AckOut, Instant, PaginationOut
 
 router = APIRouter(prefix="/interventions")
 ERRORES = {
@@ -35,12 +39,6 @@ def _validar_query(solicitud: Request, permitidos: set[str]) -> None:
 def _validar_entero(valor: object) -> object:
     if isinstance(valor, str) and not re.fullmatch(r"[+-]?[0-9]+", valor):
         raise ValueError("El límite debe ser un entero sin decimales")
-    return valor
-
-
-def _validar_uuid(valor: str) -> str:
-    if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", valor):
-        raise ValueError("El UUID debe tener formato 8-4-4-4-12")
     return valor
 
 
@@ -82,9 +80,33 @@ def listar_intervenciones(
 )
 def obtener_intervencion(
     solicitud: Request,
-    id: Annotated[uuid.UUID, Path(), BeforeValidator(_validar_uuid)],
+    id: Annotated[UUIDContrato, Path()],
     usuario: uuid.UUID = Depends(current_user_id),
     consultas: ConsultarIntervenciones = Depends(obtener_consultas),
 ) -> InterventionResponse:
     _validar_query(solicitud, set())
     return InterventionResponse(data=InterventionOut.from_intervention(consultas.detalle(usuario, id)))
+
+
+@router.post(
+    "/{id}/events",
+    response_model=InterventionEventResponse,
+    responses={
+        **ERRORES,
+        404: {"model": ErrorResponse, "description": "RESOURCE_NOT_FOUND"},
+        409: {"model": ErrorResponse, "description": "POSTPONE_LIMIT_REACHED, INVALID_STATE o IDEMPOTENCY_CONFLICT"},
+    },
+    description="Registra la acción sobre el ID definitivo. Un reintento devuelve DUPLICATE y el estado actual.",
+)
+def registrar_evento(
+    solicitud: Request,
+    id: Annotated[UUIDContrato, Path()],
+    datos: Annotated[InterventionEventIn, Body()],
+    usuario: uuid.UUID = Depends(current_user_id),
+    registro: RegistrarEvento = Depends(obtener_registro),
+) -> InterventionEventResponse:
+    _validar_query(solicitud, set())
+    acuse, actual = registro.registrar(InterventionEvent(user_id=usuario, intervention_id=id, **datos))
+    return InterventionEventResponse(data=InterventionEventOut(
+        ack=AckOut.from_acknowledgement(acuse), intervention=InterventionOut.from_intervention(actual),
+    ))

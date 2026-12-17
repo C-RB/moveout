@@ -21,6 +21,17 @@ def _require_utc_text(value: object) -> object:
 Instant = Annotated[AwareDatetime, BeforeValidator(_require_utc_text)]
 
 
+def _validar_sintaxis_instante(valor: object) -> object:
+    if not isinstance(valor, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z", valor
+    ):
+        raise ValueError("Se requiere un instante UTC con fecha, hora, segundos y sufijo Z")
+    return valor
+
+
+InstantEstricto = Annotated[Instant, BeforeValidator(_validar_sintaxis_instante)]
+
+
 class PaginationOut(BaseModel):
     next_cursor: str | None
     has_more: bool
