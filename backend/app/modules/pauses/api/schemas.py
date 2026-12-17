@@ -1,11 +1,15 @@
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
+from app.modules.interventions.api.schemas import RewardDecisionOut
+from app.modules.pauses.application.servicio_resultados import RespuestaResultado
 from app.modules.pauses.domain.entities import Pause, PauseRequest
-from app.shared.schemas import Instant, PaginationOut
+from app.modules.pauses.domain.resultados import Adaptacion, ResultadoPausa
+from app.shared.schemas import AckOut, Instant, PaginationOut
 
 PauseType = Literal[
     "ESTIRAMIENTO_RAPIDO",
@@ -17,6 +21,8 @@ PauseType = Literal[
 ]
 PauseState = Literal["STARTED", "COMPLETED", "ABANDONED", "CANCELLED"]
 MAX_INTEGER = 2**31 - 1
+# Las columnas de conteo son smallint.
+MAX_CONTEO = 2**15 - 1
 
 
 class PauseIn(BaseModel):
@@ -100,3 +106,68 @@ class PauseResponse(BaseModel):
 class PauseListOut(BaseModel):
     data: list[PauseOut]
     pagination: PaginationOut
+
+
+class ResultadoPausaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: uuid.UUID
+    occurred_at: Instant
+    method: Literal["MANUAL", "MEDIAPIPE"]
+    outcome: Literal["COMPLETED", "ABANDONED", "CANCELLED", "NO_DETECTION", "TECHNICAL_ERROR"]
+    repetitions_counted: StrictInt = Field(ge=0, le=MAX_CONTEO)
+    sets_completed: StrictInt = Field(ge=0, le=MAX_CONTEO)
+    active_seconds: StrictInt = Field(ge=0, le=MAX_CONTEO)
+    activity_fulfilled: StrictBool
+
+    @model_validator(mode="after")
+    def exigir_cumplimiento_coherente(self):
+        if self.outcome == "COMPLETED" and not self.activity_fulfilled:
+            raise ValueError("COMPLETED requires activity_fulfilled=true")
+        if self.outcome in ("NO_DETECTION", "TECHNICAL_ERROR") and self.activity_fulfilled:
+            raise ValueError("a detection failure cannot fulfill the activity")
+        return self
+
+    def a_resultado(self, pausa_id: uuid.UUID) -> ResultadoPausa:
+        return ResultadoPausa(
+            event_id=self.event_id,
+            pausa_id=pausa_id,
+            occurred_at=self.occurred_at,
+            metodo=self.method,
+            desenlace=self.outcome,
+            repeticiones_contadas=self.repetitions_counted,
+            series_completadas=self.sets_completed,
+            segundos_activos=self.active_seconds,
+            actividad_cumplida=self.activity_fulfilled,
+        )
+
+
+class AdaptacionOut(BaseModel):
+    observations: int
+    compliance_rate: float | None
+    decision: Literal["INCREASE", "MAINTAIN", "DECREASE"]
+    reason: str
+
+    @classmethod
+    def desde_adaptacion(cls, adaptacion: Adaptacion) -> "AdaptacionOut":
+        return cls(**asdict(adaptacion))
+
+
+class ResultadoPausaOut(BaseModel):
+    ack: AckOut
+    pause: PauseOut
+    reward_decision: RewardDecisionOut
+    adaptation: AdaptacionOut
+
+    @classmethod
+    def desde_respuesta(cls, respuesta: RespuestaResultado) -> "ResultadoPausaOut":
+        return cls(
+            ack=AckOut.from_acknowledgement(respuesta.ack),
+            pause=PauseOut.from_pause(respuesta.pausa),
+            reward_decision=RewardDecisionOut.from_decision(respuesta.decision),
+            adaptation=AdaptacionOut.desde_adaptacion(respuesta.adaptacion),
+        )
+
+
+class ResultadoPausaResponse(BaseModel):
+    data: ResultadoPausaOut

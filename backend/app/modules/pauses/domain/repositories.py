@@ -30,6 +30,8 @@ class PauseRepository(Protocol):
 
     def add(self, pause: Pause, operation_id: uuid.UUID) -> None: ...
 
+    def cambiar_estado(self, pause_id: uuid.UUID, state: str) -> None: ...
+
 
 class InterventionReader(Protocol):
     """Solo lectura: las intervenciones las administra otro módulo."""
