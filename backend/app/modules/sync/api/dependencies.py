@@ -2,6 +2,7 @@ from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.modules.accounts.api.dependencies import get_configuration_repository, get_profile_service
 from app.modules.contexts.api.dependencies import get_context_service
 from app.modules.daily_limit.api.dependencies import get_daily_limit_service, get_rules_state_service
 from app.modules.exercises.api.dependencies import get_catalog_service, get_preference_service
@@ -27,5 +28,7 @@ def get_sync_service(session: Session = Depends(get_session)) -> SyncService:
         get_context_service(session),
         get_preference_service(session, get_catalog_service(session)),
         SqlConfigVersionRepository(session),
+        get_profile_service(session),
+        get_configuration_repository(session),
         lambda: begin_snapshot(session),
     )

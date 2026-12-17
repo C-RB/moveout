@@ -381,6 +381,22 @@ def base_0003(monkeypatch):
         run("DROP SCHEMA prueba_migracion CASCADE")
 
 
+def test_completa_preferencias_de_cuentas_anteriores(base_0003):
+    config, motor = base_0003
+    with motor.begin() as conexion:
+        usuario = conexion.scalar(text("""
+            INSERT INTO usuario (usuario_id, email, password_hash)
+            VALUES (gen_random_uuid(), 'cuenta@example.com', 'prueba') RETURNING usuario_id
+        """))
+    command.upgrade(config, "head")
+    with motor.connect() as conexion:
+        assert conexion.execute(text("""
+            SELECT c.zona_horaria, c.nivel_intervencion, v.version_configuracion
+            FROM configuracion c JOIN version_configuracion_usuario v USING (usuario_id)
+            WHERE c.usuario_id = :usuario
+        """), {"usuario": usuario}).one() == ("America/Santiago", "SUAVE", 1)
+
+
 def test_publica_finalidad_de_ubicacion_en_una_base_migrada(base_0003):
     config, motor = base_0003
     command.upgrade(config, "head")
@@ -514,7 +530,9 @@ def test_reintento_migrado_exige_la_coordenada_persistida(base_0003, eje, origin
         assert conexion.execute(text("""
             SELECT recurso_id, huella_creacion_reconstruida FROM operacion_idempotente
         """)).one() == (contexto, True)
-        assert conexion.scalar(text("SELECT count(*) FROM version_configuracion_usuario")) == 0
+        assert conexion.scalar(text("""
+            SELECT version_configuracion FROM version_configuracion_usuario WHERE usuario_id = :usuario
+        """), parametros) == 1
 
 
 def test_sube_revision_si_solo_queda_la_seleccion_por_ubicacion(client, user_id, con_ubicacion):

@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, Header, Response
 from app.modules.accounts.api.dependencies import get_profile_service
 from app.modules.accounts.api.schemas import (
     GamificationSummaryOut,
-    PendingTimeZoneOut,
     ProfileOut,
     ProfilePatch,
     ProfileResponse,
@@ -33,18 +32,7 @@ def _parse_if_match(if_match: str | None) -> int:
 
 
 def _settings_response(config, pending) -> ProfileSettingsResponse:
-    return ProfileSettingsResponse(
-        data=ProfileSettingsOut(
-            intervention_level=config.intervention_level,
-            time_zone=config.time_zone,
-            version=config.version,
-            updated_at=config.updated_at,
-            pending=(
-                PendingTimeZoneOut(time_zone=pending.time_zone, effective_from=pending.effective_from)
-                if pending is not None else None
-            ),
-        )
-    )
+    return ProfileSettingsResponse(data=ProfileSettingsOut.from_settings(config, pending))
 
 
 @router.get("/me", response_model=ProfileResponse, responses={404: {"model": ErrorResponse}})

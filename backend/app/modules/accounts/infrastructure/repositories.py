@@ -327,6 +327,13 @@ class SqlConfigurationRepository:
             version=row.version,
         )
 
+    def get_snapshot(
+        self, user_id: uuid.UUID,
+    ) -> tuple[UserConfiguration | None, PendingTimeZone | None]:
+        config = self.get(user_id)
+        pending = self._session.get(PendingConfigurationRow, user_id, populate_existing=True)
+        return config, self._pending_to_entity(pending)
+
     def get_effective(self, user_id: uuid.UUID, now: datetime) -> tuple[UserConfiguration | None, PendingTimeZone | None]:
         row = self._session.scalars(
             select(ConfigurationRow).where(ConfigurationRow.user_id == user_id).with_for_update()
@@ -338,11 +345,7 @@ class SqlConfigurationRepository:
         if pending is not None and pending.effective_from <= now:
             row.time_zone = pending.time_zone
             self._session.delete(pending)
-            self._session.execute(
-                update(UserConfigurationVersionRow)
-                .where(UserConfigurationVersionRow.user_id == user_id)
-                .values(version=UserConfigurationVersionRow.version + 1)
-            )
+            self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})
             self._session.flush()
             pending = None
             row = self._session.scalars(
@@ -389,11 +392,7 @@ class SqlConfigurationRepository:
                     pending.effective_from = effective_from
                     resource_changed = True
         if effective_changed:
-            self._session.execute(
-                update(UserConfigurationVersionRow)
-                .where(UserConfigurationVersionRow.user_id == user_id)
-                .values(version=UserConfigurationVersionRow.version + 1)
-            )
+            self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})
         if resource_changed and not effective_changed:
             # El trigger mantiene el ETag coherente también al cambiar solo el pendiente.
             self._session.execute(

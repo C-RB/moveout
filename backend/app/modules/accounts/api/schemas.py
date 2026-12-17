@@ -238,6 +238,17 @@ class ProfileSettingsOut(BaseModel):
     updated_at: datetime
     pending: PendingTimeZoneOut | None
 
+    @classmethod
+    def from_settings(cls, config, pending) -> "ProfileSettingsOut":
+        return cls(
+            intervention_level=config.intervention_level,
+            time_zone=config.time_zone,
+            version=config.version,
+            updated_at=config.updated_at,
+            pending=(PendingTimeZoneOut(time_zone=pending.time_zone, effective_from=pending.effective_from)
+                     if pending is not None else None),
+        )
+
 
 class ProfileSettingsResponse(BaseModel):
     data: ProfileSettingsOut

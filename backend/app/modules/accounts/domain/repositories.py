@@ -71,6 +71,10 @@ class ConfigurationRepository(Protocol):
 
     def get(self, user_id: uuid.UUID) -> UserConfiguration | None: ...
 
+    def get_snapshot(
+        self, user_id: uuid.UUID,
+    ) -> tuple[UserConfiguration | None, PendingTimeZone | None]: ...
+
     def get_effective(
         self, user_id: uuid.UUID, now: datetime
     ) -> tuple[UserConfiguration | None, PendingTimeZone | None]: ...
