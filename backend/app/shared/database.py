@@ -1,6 +1,7 @@
+import uuid
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.shared.config import settings
@@ -16,3 +17,7 @@ class Base(DeclarativeBase):
 def get_session() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
+
+
+def bloquear_usuario(session: Session, user_id: uuid.UUID) -> None:
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(user_id), 0))))

@@ -1,7 +1,9 @@
 # AGENTS.md
 
-Guía de convenciones para trabajar en este repositorio. Léela antes de tocar código y síguela en
-cada cambio.
+Guía de convenciones para trabajar en este repositorio, para personas y agentes de IA (Claude
+Code, Gemini CLI, Codex, …). Léela antes de tocar código y síguela en cada cambio. Es la única
+fuente de verdad: no se crean copias por herramienta (`CLAUDE.md`, `GEMINI.md`); si alguna hace
+falta, solo importa este archivo.
 
 ## Qué es MoveOut
 
@@ -9,6 +11,17 @@ App Android para cuidar el tiempo frente al teléfono: avisa cuando se superan l
 configurados y propone pausas activas con ejercicios. La mayor parte de la lógica corre en el
 teléfono (reglas, cámara y detección de postura) y se sincroniza con el servidor cuando hay
 conexión. El video de la cámara se procesa solo en el dispositivo; no se guarda ni se envía.
+
+## Documentación
+
+| Ruta | Contenido |
+| --- | --- |
+| `docs/contrato-API.md` | Contratos de cada endpoint (`#NN`), su encargado, reglas y trazabilidad RF/RNF |
+| `docs/SDD-moveout.md` | Diseño del sistema y diagramas (`docs/img/`) |
+| `docs/consentimientos.md` | Finalidades y consentimientos de privacidad |
+
+Lee solo lo que tu tarea necesita y cita los contratos (`#NN`) y requisitos (`RF-xx`, `RNF-xx`) que
+implementas.
 
 ## Idioma
 
@@ -51,6 +64,15 @@ feat(backend): agrega el registro de cobertura de uso
 fix(app): corrige errores de guardado y ordena las pantallas
 refactor: une el orden de la interfaz
 ```
+
+Cuando el cambio implementa contratos, se citan al final del resumen:
+`feat(backend): implementa contratos de consentimientos #48 y #49`.
+
+### Alcance
+
+- Un cambio, una tarea: no se reformatean archivos ajenos ni se renombra nada de pasada.
+- `main` y `develop` no reciben commits directos: rama por tarea y PR hacia `develop`, revisado por
+  al menos otra persona del equipo antes de unirlo.
 
 ## Estructura del proyecto
 
@@ -160,6 +182,27 @@ dispositivo.
 ```bash
 cd backend && ../.venv/bin/python -m pytest
 ```
+
+## Seguridad y privacidad
+
+- La app maneja datos sensibles de uso del teléfono y de ubicación. **Nunca** se usan datos personales
+  reales en tests, datos de prueba, capturas ni mensajes de commit: solo datos ficticios evidentes
+  (`usuario@ejemplo.cl`, `com.app.ejemplo`).
+- Los secretos viven en `.env`, que está en `.gitignore`. Nunca se imprimen, registran, commitean ni
+  pegan. Cada variable nueva se agrega a `.env.example` con un valor de ejemplo.
+- Todo acceso a datos se limita al usuario autenticado: un recurso ajeno responde
+  `RESOURCE_NOT_FOUND`, igual que uno inexistente.
+
+## Antes de cerrar una tarea (o un paso)
+
+- [ ] Los tests de la parte que cambiaste pasan (backend: `pytest`; frontend: `typecheck`).
+- [ ] La funcionalidad nueva trae sus tests.
+- [ ] Si cambió la API: `docs/contrato-API.md` y los tipos de `frontend/src/api/` siguen
+      coincidiendo (dilo en el resumen).
+- [ ] Si cambió el esquema: hay una migración nueva en `backend/alembic/versions/`; no se editan las
+      ya aplicadas.
+- [ ] Sin secretos, archivos `.env` ni datos personales reales en el cambio.
+- [ ] `AGENTS.md` actualizado si cambió un comando, una convención o una decisión.
 
 ## Comandos útiles
 

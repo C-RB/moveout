@@ -2,12 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.contexts.domain.entities import ActiveContext, Context, ContextEvent, StoredContextEvent
+from app.modules.contexts.domain.entities import ActiveContext, Context, ContextEvent, ContextValues
 
 
 class ContextRepository(Protocol):
     def lock_user(self, user_id: uuid.UUID) -> None:
         """Hasta el commit, otra petición de la misma persona espera."""
+
+    def ubicacion_permitida(self, user_id: uuid.UUID, instante: datetime | None = None) -> bool: ...
+
+    def incrementar_configuracion(self, user_id: uuid.UUID) -> None: ...
 
     def find(
         self, user_id: uuid.UUID, after: tuple[str, uuid.UUID] | None, limit: int
@@ -16,9 +20,11 @@ class ContextRepository(Protocol):
 
     def get(self, user_id: uuid.UUID, context_id: uuid.UUID) -> Context | None: ...
 
-    def get_by_operation(self, user_id: uuid.UUID, operation_id: uuid.UUID) -> Context | None: ...
-
-    def operation_exists(self, user_id: uuid.UUID, operation_id: uuid.UUID) -> bool: ...
+    def buscar_creacion(
+        self, user_id: uuid.UUID, operation_id: uuid.UUID, valores: ContextValues, *,
+        coordenadas_exactas: bool,
+    ) -> tuple[uuid.UUID, bool | None] | None:
+        """Recurso y coincidencia de la solicitud. Sin huella histórica, la coincidencia es None."""
 
     def add(self, context: Context, operation_id: uuid.UUID) -> None: ...
 
@@ -32,6 +38,7 @@ class ContextRepository(Protocol):
 class ActiveContextRepository(Protocol):
     def get(self, user_id: uuid.UUID) -> ActiveContext: ...
 
-    def stored_event(self, user_id: uuid.UUID) -> StoredContextEvent | None: ...
+    def registrar_acuse(self, evento: ContextEvent) -> tuple[datetime, bool, bool | None]:
+        """Recepción, si es nuevo y si coincide la huella (None si se desconoce)."""
 
     def upsert(self, user_id: uuid.UUID, event: ContextEvent, received_at: datetime) -> None: ...

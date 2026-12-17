@@ -34,6 +34,9 @@ class ContextRepository(Protocol):
 class PreferenceRepository(Protocol):
     def get(self, user_id: uuid.UUID, exercise_id: uuid.UUID) -> Preference | None: ...
 
+    def find(self, user_id: uuid.UUID) -> list[Preference]:
+        """Todas las preferencias guardadas de la persona, por ejercicio."""
+
     def create(self, user_id: uuid.UUID, exercise_id: uuid.UUID, values: PreferenceValues) -> bool:
         """False si ya existía."""
 

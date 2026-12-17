@@ -1,6 +1,7 @@
+import re
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AwareDatetime, BaseModel, BeforeValidator
 
@@ -10,11 +11,25 @@ from app.shared.acknowledgement import Acknowledgement
 def _require_utc_text(value: object) -> object:
     if not (isinstance(value, str) and value.endswith("Z")):
         raise ValueError("must be a UTC instant ending in Z")
+    # Pydantic trunca la fracción a microsegundos antes de comparar los eventos.
+    if re.search(r"[.,][0-9]{6}0*[1-9]", value):
+        raise ValueError("El instante debe poder representarse en microsegundos")
     return value
 
 
 # El contrato no admite marcas numéricas ni otras zonas horarias.
 Instant = Annotated[AwareDatetime, BeforeValidator(_require_utc_text)]
+
+
+class ApiErrorOut(BaseModel):
+    code: str
+    message: str
+    details: list[dict[str, Any]]
+    request_id: str
+
+
+class ErrorResponse(BaseModel):
+    error: ApiErrorOut
 
 
 class PaginationOut(BaseModel):

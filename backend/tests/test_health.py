@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 
 import jwt
@@ -55,5 +56,29 @@ def test_sin_token_responde_401_con_el_formato_comun():
 
 def test_token_sin_vencimiento_responde_401():
     token = jwt.encode({"sub": str(uuid.uuid4())}, os.environ["JWT_SECRET"], algorithm="HS256")
+
+    assert protected_client(token).get("/protected").status_code == 401
+
+
+def test_token_sin_identificador_de_sesion_responde_401():
+    token = jwt.encode(
+        {"sub": str(uuid.uuid4()), "exp": int(time.time()) + 900},
+        os.environ["JWT_SECRET"],
+        algorithm="HS256",
+    )
+
+    assert protected_client(token).get("/protected").status_code == 401
+
+
+def test_token_con_sesion_inexistente_responde_401():
+    token = jwt.encode(
+        {
+            "sub": str(uuid.uuid4()),
+            "sid": str(uuid.uuid4()),
+            "exp": int(time.time()) + 900,
+        },
+        os.environ["JWT_SECRET"],
+        algorithm="HS256",
+    )
 
     assert protected_client(token).get("/protected").status_code == 401

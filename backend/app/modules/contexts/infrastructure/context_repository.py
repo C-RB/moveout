@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import delete, func, insert, select, tuple_, update
+from sqlalchemy import delete, func, insert, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.contexts.domain.entities import Context, ContextValues, Location
@@ -9,9 +10,21 @@ from app.modules.contexts.infrastructure.models import (
     ContextLocationRow,
     ContextRow,
 )
+from app.shared.database import bloquear_usuario
 from app.shared.models import IdempotentOperationRow
 
 OPERATION_TYPE = "CONTEXT_CREATE"
+
+
+def _huella_creacion(valores: ContextValues):
+    ubicacion = valores.location
+    return func.huella_creacion_contexto(
+        valores.name, valores.icon, valores.auto_activation,
+        ubicacion.latitude if ubicacion else None,
+        ubicacion.longitude if ubicacion else None,
+        ubicacion.radius_meters if ubicacion else None,
+        valores.allowed_activity_types,
+    )
 
 
 def _to_entity(row: ContextRow) -> Context:
@@ -43,7 +56,18 @@ class SqlContextRepository:
         self._session = session
 
     def lock_user(self, user_id: uuid.UUID) -> None:
-        self._session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(user_id), 0))))
+        bloquear_usuario(self._session, user_id)
+
+    def ubicacion_permitida(self, user_id: uuid.UUID, instante: datetime | None = None) -> bool:
+        return self._session.scalar(text("""
+            SELECT EXISTS (
+                SELECT FROM concesion_ubicacion WHERE usuario_id = :usuario
+                AND (CAST(:instante AS timestamptz) IS NULL OR inicio < :instante)
+            )
+        """), {"usuario": user_id, "instante": instante})
+
+    def incrementar_configuracion(self, user_id: uuid.UUID) -> None:
+        self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})
 
     def find(
         self, user_id: uuid.UUID, after: tuple[str, uuid.UUID] | None, limit: int
@@ -60,14 +84,23 @@ class SqlContextRepository:
             return None
         return _to_entity(row)
 
-    def get_by_operation(self, user_id: uuid.UUID, operation_id: uuid.UUID) -> Context | None:
-        operation = self._session.get(IdempotentOperationRow, (user_id, operation_id))
-        if operation is None or operation.tipo_operacion != OPERATION_TYPE:
-            return None
-        return self.get(user_id, operation.recurso_id)
-
-    def operation_exists(self, user_id: uuid.UUID, operation_id: uuid.UUID) -> bool:
-        return self._session.get(IdempotentOperationRow, (user_id, operation_id)) is not None
+    def buscar_creacion(
+        self, user_id: uuid.UUID, operation_id: uuid.UUID, valores: ContextValues, *,
+        coordenadas_exactas: bool,
+    ) -> tuple[uuid.UUID, bool | None] | None:
+        operacion = IdempotentOperationRow
+        # Una huella reconstruida solo acredita la coordenada persistida.
+        coincide = (
+            (operacion.tipo_operacion == OPERATION_TYPE)
+            & (operacion.huella == _huella_creacion(valores))
+            & (~operacion.huella_creacion_reconstruida | coordenadas_exactas)
+        )
+        fila = self._session.execute(
+            select(operacion.recurso_id, coincide).where(
+                operacion.usuario_id == user_id, operacion.operacion_id == operation_id
+            )
+        ).one_or_none()
+        return tuple(fila) if fila else None
 
     def add(self, context: Context, operation_id: uuid.UUID) -> None:
         # La fecha y la versión las pone la base (DEFAULT now() y DEFAULT 1).
@@ -88,6 +121,7 @@ class SqlContextRepository:
                 operacion_id=operation_id,
                 tipo_operacion=OPERATION_TYPE,
                 recurso_id=context.id,
+                huella=_huella_creacion(context.values),
             )
         )
         self._session.flush()

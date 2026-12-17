@@ -77,11 +77,13 @@ cd moveout
 
 ### Backend
 
-Crea el archivo de entorno y cambia las contraseñas:
+Crea el archivo de entorno, cambia la contraseña de PostgreSQL y configura un secreto JWT aleatorio de al menos 32 bytes:
 
 ```bash
 cp .env.example .env
 ```
+
+Puedes generar el valor de `JWT_SECRET` con `python3 -c "import secrets; print(secrets.token_hex(32))"`. Pégalo en `.env`; no lo guardes en el repositorio ni lo compartas.
 
 Levanta los servicios. Al arrancar, la API crea las tablas sola:
 
@@ -99,6 +101,8 @@ de ejemplo. Sus revisores están inventados, por eso no sirven fuera de desarrol
 ```bash
 docker compose exec -T db psql -U moveout -d moveout < scripts/datos-de-prueba.sql
 ```
+
+Antes de habilitar registros o recuperación de contraseñas, revisa [la configuración de Términos, SMTP y límites del proxy](docs/configuracion-smtp-y-proxy.md). La versión candidata de los Términos está en borrador y no debe activarse hasta publicar su texto aprobado en `version_terminos`.
 
 ### App
 

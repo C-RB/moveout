@@ -42,6 +42,36 @@ class SqlPreferenceRepository:
         )
         return Preference(exercise_id, values, row.version_registro, row.fecha_actualizacion)
 
+    def find(self, user_id: uuid.UUID) -> list[Preference]:
+        rows = self._session.scalars(
+            select(PreferenceRow)
+            .where(PreferenceRow.usuario_id == user_id)
+            .order_by(PreferenceRow.ejercicio_id)
+            .execution_options(populate_existing=True)
+        ).all()
+        contexts: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for exercise_id, context_id in self._session.execute(
+            select(preference_context.c.ejercicio_id, preference_context.c.contexto_id)
+            .where(preference_context.c.usuario_id == user_id)
+            .order_by(preference_context.c.contexto_id)
+        ):
+            contexts.setdefault(exercise_id, []).append(context_id)
+        return [
+            Preference(
+                row.ejercicio_id,
+                PreferenceValues(
+                    sets=row.series,
+                    active_seconds=row.segundos_activos,
+                    rest_seconds=row.segundos_descanso,
+                    allowed_context_ids=contexts.get(row.ejercicio_id, []),
+                    excluded=row.excluido,
+                ),
+                row.version_registro,
+                row.fecha_actualizacion,
+            )
+            for row in rows
+        ]
+
     def create(self, user_id: uuid.UUID, exercise_id: uuid.UUID, values: PreferenceValues) -> bool:
         statement = (
             postgresql_insert(PreferenceRow)
