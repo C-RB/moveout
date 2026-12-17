@@ -66,8 +66,11 @@ class CatalogService:
         item = self._with_contexts(user_id, [exercise])[0]
         return ExerciseDetail(item, saved, effective_configuration(exercise, current))
 
+    def get_published(self, exercise_id: uuid.UUID) -> Exercise | None:
+        return self._exercises.get_published(exercise_id)
+
     def require_published(self, exercise_id: uuid.UUID) -> Exercise:
-        exercise = self._exercises.get_published(exercise_id)
+        exercise = self.get_published(exercise_id)
         if exercise is None:
             raise ApiError(404, "RESOURCE_NOT_FOUND")
         return exercise

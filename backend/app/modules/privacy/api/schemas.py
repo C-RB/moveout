@@ -11,7 +11,8 @@ from pydantic import (
     model_validator,
 )
 
-from app.modules.privacy.domain.entities import PrivacyRequest, PrivacyRequestValues
+from app.modules.privacy.domain.entities import Notices, PrivacyRequest, PrivacyRequestValues, Purpose, Terms
+from app.shared.schemas import AckOut, Instant
 
 PrivacyRequestType = Literal["ACCESS", "RECTIFICATION", "ERASURE", "OBJECTION", "PORTABILITY"]
 
@@ -95,3 +96,90 @@ class PrivacyRequestOut(BaseModel):
 
 class PrivacyRequestResponse(BaseModel):
     data: PrivacyRequestOut
+
+
+ConsentStatus = Literal["GRANTED", "REVOKED"]
+
+
+class ConsentEventIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: uuid.UUID
+    occurred_at: Instant
+    purpose_code: StrictStr = Field(min_length=1, max_length=40, pattern=r"^[^\x00]+$")
+    text_version: StrictStr = Field(min_length=1, max_length=20, pattern=r"^[^\x00]+$")
+    state: ConsentStatus
+
+    @field_validator("event_id", mode="before")
+    @classmethod
+    def validar_uuid(cls, valor):
+        if not isinstance(valor, str) or len(valor) != 36 or str(uuid.UUID(valor)) != valor.lower():
+            raise ValueError("Se requiere un UUID con guiones")
+        return valor
+
+
+class ConsentState(BaseModel):
+    purpose_code: str
+    text_version: str
+    state: ConsentStatus
+    occurred_at: datetime
+
+
+class ConsentListResponse(BaseModel):
+    data: list[ConsentState]
+
+
+class ConsentResult(BaseModel):
+    ack: AckOut
+    effective_state: ConsentStatus
+
+
+class ConsentEventResponse(BaseModel):
+    data: ConsentResult
+
+
+class TermsOut(BaseModel):
+    version: str
+    text: str
+
+    @classmethod
+    def from_terms(cls, terms: Terms) -> "TermsOut":
+        return cls(version=terms.version, text=terms.text)
+
+
+class PurposeOut(BaseModel):
+    code: str
+    version: str
+    text: str
+    optional: bool
+    data_types: list[str]
+    duration: str
+    third_party_disclosure: str | None
+
+    @classmethod
+    def from_purpose(cls, purpose: Purpose) -> "PurposeOut":
+        return cls(
+            code=purpose.code,
+            version=purpose.version,
+            text=purpose.text,
+            optional=purpose.optional,
+            data_types=purpose.data_types,
+            duration=purpose.duration,
+            third_party_disclosure=purpose.third_party_disclosure,
+        )
+
+
+class NoticesOut(BaseModel):
+    terms: TermsOut | None
+    purposes: list[PurposeOut]
+
+    @classmethod
+    def from_notices(cls, notices: Notices) -> "NoticesOut":
+        return cls(
+            terms=TermsOut.from_terms(notices.terms) if notices.terms else None,
+            purposes=[PurposeOut.from_purpose(purpose) for purpose in notices.purposes],
+        )
+
+
+class NoticesResponse(BaseModel):
+    data: NoticesOut

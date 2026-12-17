@@ -2,8 +2,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0004"
-down_revision = "0003"
+revision = "0008"
+down_revision = "0007"
 
 VERSION = "2026-12-15"
 TEXTO = """# Términos y Condiciones de MoveOut

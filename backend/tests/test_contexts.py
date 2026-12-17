@@ -1,7 +1,7 @@
 import uuid
 
 import pytest
-from conftest import client_for, create_user
+from conftest import client_for, conceder_ubicacion, create_user
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -65,7 +65,7 @@ def test_crea_un_contexto_con_el_formato_del_contrato(client):
     assert "user_id" not in context
 
 
-def test_crea_un_contexto_con_ubicacion(client):
+def test_crea_un_contexto_con_ubicacion(con_ubicacion, client):
     response = client.post(
         URL,
         json=body(
@@ -101,7 +101,7 @@ def test_reutilizar_el_operation_id_con_otro_contenido_es_conflicto(client):
     response = client.post(URL, json={**request, "name": "Oficina"})
 
     assert response.status_code == 409
-    assert code_of(response) == "INVALID_STATE"
+    assert code_of(response) == "IDEMPOTENCY_CONFLICT"
     assert stored_contexts() == 1
 
 
@@ -173,7 +173,7 @@ def test_patch_actualiza_y_sube_la_version(client):
     assert updated["version"] == 2
 
 
-def test_patch_cambia_la_ubicacion(client):
+def test_patch_cambia_la_ubicacion(con_ubicacion, client):
     context = create(client, auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
 
     response = client.patch(
@@ -186,7 +186,7 @@ def test_patch_cambia_la_ubicacion(client):
     assert response.json()["data"]["location"]["radius_meters"] == 50
 
 
-def test_patch_parcial_no_toca_lo_omitido(client):
+def test_patch_parcial_no_toca_lo_omitido(con_ubicacion, client):
     context = create(client, auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
 
     response = client.patch(f"{URL}/{context['id']}", json={"icon": "work"}, headers={"If-Match": '"1"'})
@@ -214,7 +214,7 @@ def test_patch_de_un_contexto_ajeno_o_inexistente_es_412(client):
         assert response.status_code == 412
 
 
-def test_patch_rechaza_dejar_auto_sin_ubicacion(client):
+def test_patch_rechaza_dejar_auto_sin_ubicacion(con_ubicacion, client):
     context = create(client, auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
 
     response = client.patch(f"{URL}/{context['id']}", json={"location": None}, headers={"If-Match": '"1"'})
@@ -308,13 +308,15 @@ def test_reutilizar_el_event_id_con_otro_contenido_es_conflicto(client):
     response = client.post(EVENTS_URL, json={**request, "occurred_at": "2026-10-09T16:00:00Z"})
 
     assert response.status_code == 409
-    assert code_of(response) == "INVALID_STATE"
+    assert code_of(response) == "IDEMPOTENCY_CONFLICT"
 
 
-def test_location_exige_contexto_propio_con_auto_activacion(client, user_id):
+def test_location_exige_contexto_propio_con_auto_activacion(con_ubicacion, client, user_id):
     manual = create(client)  # auto_activation=False
     automatic = create(client, auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
-    foreign = create(client_for(create_user()), auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
+    otro = create_user()
+    conceder_ubicacion(otro)
+    foreign = create(client_for(otro), auto_activation=True, location={"latitude": 1, "longitude": 2, "radius_meters": 10})
 
     assert client.post(EVENTS_URL, json=event(context_id=automatic["id"], source="LOCATION")).status_code == 200
     assert client.post(EVENTS_URL, json=event(context_id=manual["id"], source="LOCATION")).status_code == 409

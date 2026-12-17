@@ -26,6 +26,18 @@ class PreferenceService:
         saved = self._preferences.get(user_id, exercise_id)
         return exercise, saved or default_preference(exercise)
 
+    def list_saved(self, user_id: uuid.UUID) -> list[tuple[Exercise, Preference]]:
+        """Las preferencias guardadas (versión >= 1) de ejercicios que siguen publicados.
+
+        Lo usa la instantánea de sincronización (#28); sin guardar rige la configuración del ejercicio.
+        """
+        saved = []
+        for preference in self._preferences.find(user_id):
+            exercise = self._catalog.get_published(preference.exercise_id)
+            if exercise is not None:
+                saved.append((exercise, preference))
+        return saved
+
     def save(
         self,
         user_id: uuid.UUID,

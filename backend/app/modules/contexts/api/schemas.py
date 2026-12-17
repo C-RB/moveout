@@ -94,7 +94,7 @@ class ContextPatch(BaseModel):
         for field in self.model_fields_set:
             value = getattr(self, field)
             if field == "location":
-                value = value.to_domain() if value is not None else None
+                value = value.to_domain().normalizada() if value is not None else None
             elif field == "allowed_activity_types" and value is not None:
                 value = sorted(value)
             changes[field] = value

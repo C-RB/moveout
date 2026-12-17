@@ -1,6 +1,8 @@
 import uuid
 
-from conftest import client_for, create_context, create_exercise, create_user
+from conftest import client_for, create_context, create_exercise, create_user, run
+from app.modules.exercises.api.dependencies import get_catalog_service, get_preference_service
+from app.shared.database import SessionLocal
 
 
 def names(response) -> list[str]:
@@ -196,3 +198,32 @@ def test_no_convierte_texto_ni_numeros_a_otro_tipo(client):
 
     for payload in (body(sets="2"), body(sets=2.0), body(rest_seconds=True), body(excluded=0)):
         assert put(client, exercise_id, 0, payload).status_code == 422, payload
+
+
+def saved_preferences(user_id) -> list[tuple[str, int, list[str]]]:
+    with SessionLocal() as session:
+        service = get_preference_service(session, get_catalog_service(session))
+        return [
+            (exercise.name, preference.values.sets, [str(c) for c in preference.values.allowed_context_ids])
+            for exercise, preference in service.list_saved(user_id)
+        ]
+
+
+def test_lista_todas_las_preferencias_guardadas_de_la_persona(client, user_id):
+    cuello, hombros = create_exercise("Cuello"), create_exercise("Hombros")
+    create_exercise("Sin preferencia")
+    context_id = str(create_context(user_id))
+    put(client, cuello, 0, body(sets=3, allowed_context_ids=[context_id]))
+    put(client, hombros, 0, body())
+    other = create_user()
+    put(client_for(other), cuello, 0, body(sets=4))
+
+    assert sorted(saved_preferences(user_id)) == [("Cuello", 3, [context_id]), ("Hombros", 2, [])]
+
+
+def test_no_lista_preferencias_de_ejercicios_despublicados(client, user_id):
+    exercise_id = create_exercise("Cuello")
+    put(client, exercise_id, 0, body())
+    run("UPDATE ejercicio SET publicado = false WHERE ejercicio_id = :id", id=exercise_id)
+
+    assert saved_preferences(user_id) == []

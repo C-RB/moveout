@@ -20,3 +20,19 @@ class CoverageEventRow(Base):
     version_configuracion: Mapped[int]
     fecha_ocurrencia: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     fecha_recepcion: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+
+
+class EventoUsoRow(Base):
+    __tablename__ = "evento_uso"
+
+    evento_uso_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    usuario_id: Mapped[uuid.UUID]
+    paquete_app: Mapped[str]
+    inicio_sesion: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    fin_sesion: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    fecha_ocurrencia: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    segundos_uso: Mapped[int]
+    aperturas: Mapped[int]
+    version_configuracion: Mapped[int]
+    fecha_recepcion: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+    intervencion_local_id: Mapped[uuid.UUID | None]

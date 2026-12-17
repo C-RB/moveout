@@ -889,6 +889,12 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
+En #29 y #30, `reward_decisions` conserva las decisiones originales y luego incluye como
+`GRANTED` las concesiones persistidas de pausas vinculadas y completadas o de giros de
+premio aceptados y sin descarte cuando falte una decisión válida del mismo propietario,
+origen e intervención. La recuperación ordena esas concesiones por instante y UUID
+y deja intactos los datos persistidos.
+
 ## Contrato #30
 
 **Responsable: Andrés  |  GET /interventions/{id}**
@@ -905,7 +911,7 @@
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:Intervention}, exclusivamente la intervención indicada por id. |
-| **Reglas y validaciones** | Filtrar por fecha de creación; propietario autenticado. Registrar todos los resultados exigidos por RF-16, incluidos aplazamientos y origen de recompensas. |
+| **Reglas y validaciones** | Consultar por UUID y propietario autenticado. Devolver los resultados persistidos exigidos por RF-16, incluidos aplazamientos y origen de recompensas. |
 | **Trazabilidad SRS** | Trazabilidad: RF-03, RF-08, RF-12 a RF-16, R-09, RNF-09, RNF-10 y RNF-19. Android aplica notificación, overlay o limitación según permisos. RF-14 define limitación voluntaria por el resto del día hasta day.ends_at; RF-03 no prescribe por sí mismo un bloqueo separado «hasta completar pausa». |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -1676,7 +1682,7 @@ UsageEvent = {event_id:UUID,occurred_at:instant,app_package:PackageName,session_
 
 Ack = {event_id:UUID,status:ACCEPTED|DUPLICATE,received_at:instant}. Cada reintento conserva event_id; DUPLICATE refiere al efecto originalmente persistido. BatchResult = {event_id:UUID,status:ACCEPTED|DUPLICATE|REJECTED,ack:Ack|null,intervention_id:UUID|null,local_intervention_id:UUID|null,error:{code:string,field?:string}|null}; status=REJECTED implica error no nulo, los demás no; una fila por entrada y en el orden de solicitud. intervention_id y local_intervention_id forman mapeo de conciliación entre cliente y servidor, sin duplicar intervención.
 
-InterventionState = PENDING|POSTPONED|PAUSE_ACCEPTED|PAUSE_COMPLETED|IGNORED|CANCELLED|LIMITED|PRIZE_ACCEPTED. Intervention = {id:UUID,usage_event_id:UUID,app_package:PackageName,matched_rule_ids:UUID[],daily_limit_triggered:boolean,requested_level:Level,applied_level:Level,state:InterventionState,postponements:integer,resume_at:instant|null,limited_until:instant|null,created_at:instant,reward_decisions:RewardDecision[]}; matched_rule_ids no vacío, postponements entre 0 y 2. Se usa el ID definitivo reconciliado en rutas dependientes. En /roulette/spins/{id}/accept, ACTIVITY pasa a PAUSE_ACCEPTED sin conceder minutos; TIME_PRIZE concedido pasa a PRIZE_ACCEPTED y deja una copia exacta de reward_decision en reward_decisions. DAILY_CAP no concede minutos ni impide seleccionar una pausa.
+InterventionState = PENDING|POSTPONED|PAUSE_ACCEPTED|PAUSE_COMPLETED|IGNORED|CANCELLED|LIMITED|PRIZE_ACCEPTED. Intervention = {id:UUID,usage_event_id:UUID,app_package:PackageName,matched_rule_ids:UUID[],daily_limit_triggered:boolean,requested_level:Level,applied_level:Level,state:InterventionState,postponements:integer,resume_at:instant|null,limited_until:instant|null,created_at:instant,reward_decisions:RewardDecision[]}; matched_rule_ids puede estar vacío únicamente cuando daily_limit_triggered sea true. Toda intervención debe originarse por al menos una regla activada, por el límite diario o por ambos. El límite diario puede disparar una intervención por sí solo, incluso cuando ninguna regla coincide. postponements entre 0 y 2. Se usa el ID definitivo reconciliado en rutas dependientes. En /roulette/spins/{id}/accept, ACTIVITY pasa a PAUSE_ACCEPTED sin conceder minutos; TIME_PRIZE concedido pasa a PRIZE_ACCEPTED y deja una copia exacta de reward_decision en reward_decisions. DAILY_CAP no concede minutos ni impide seleccionar una pausa.
 
 InterventionEvent = {event_id:UUID,occurred_at:instant,action:ACCEPT_PAUSE|POSTPONE|IGNORE|CANCEL|LIMIT_APP,applied_level?:Level}. Los dos primeros campos y action obligatorios; POSTPONE suma 300 segundos y no supera dos aplazamientos. DeliveryEvent = {event_id:UUID,occurred_at:instant,channel:NOTIFICATION|OVERLAY|ACCESS_LIMITATION,outcome:PRESENTED|FAILED|UNKNOWN,requested_level:Level,applied_level:Level,reason?:string}. Eventos de entrega sin evidencia no pueden declararse PRESENTED.
 

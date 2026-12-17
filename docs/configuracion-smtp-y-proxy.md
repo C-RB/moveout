@@ -4,7 +4,7 @@ Esta guía corresponde al backend MoveOut en Docker Compose. El repositorio conf
 
 ## 1. Publicar la versión de Términos
 
-La versión vigente del MVP es `2026-12-15`; el texto está en [Términos y Condiciones v1](terminos-condiciones-v1.md). La migración `0004` lo publica en `version_terminos` y `.env.example` configura `CURRENT_TERMS_VERSION=2026-12-15`. El registro solicita que cada persona acepte esa versión. Los campos pendientes del texto deben completarse antes de un lanzamiento público. Si la versión configurada no existe en la tabla, el registro falla con `500 TERMS_VERSION_UNAVAILABLE`.
+La versión vigente del MVP es `2026-12-15`; el texto está en [Términos y Condiciones v1](terminos-condiciones-v1.md). La migración `0008` lo publica en `version_terminos` y `.env.example` configura `CURRENT_TERMS_VERSION=2026-12-15`. El registro solicita que cada persona acepte esa versión. Los campos pendientes del texto deben completarse antes de un lanzamiento público. Si la versión configurada no existe en la tabla, el registro falla con `500 TERMS_VERSION_UNAVAILABLE`.
 
 Para publicar una versión futura:
 
@@ -14,6 +14,18 @@ Para publicar una versión futura:
 4. No edites una fila ya aceptada por usuarios.
 
 La aceptación de Términos no reemplaza el aviso de privacidad ni concede permisos de Android o consentimientos opcionales.
+
+### Base local con la antigua migración 0004 de términos
+
+La rama de autenticación publicó antes los términos con el identificador `0004`. `develop` usa ese identificador para consentimientos y los términos pasan a `0008`. En una base que ya aplicó la antigua `0004`, respalda la base y confirma que `alembic_version` contiene `0004`, que existe `2026-12-15` en `version_terminos` y que `consentimiento.fecha_recepcion` todavía no existe. Solo en ese caso, con la API detenida y la base activa, marca `0003` y ejecuta las migraciones pendientes.
+
+```powershell
+docker compose run --rm --no-deps api alembic stamp 0003
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up -d api
+```
+
+Una base que ya tenga la `0004` de `develop` continúa desde su revisión actual. La migración `0008` conserva el texto existente si coincide.
 
 ## 2. SMTP
 

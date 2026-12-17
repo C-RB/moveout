@@ -108,6 +108,7 @@ def test_renovacion_rota_refresh_y_reutilizar_el_anterior_revoca_la_familia(
     registro = client_publico.post(
         "/api/v1/auth/register", json=_cuerpo_registro(version_terminos_vigente)
     )
+    assert registro.status_code == 201, registro.text
     credenciales_iniciales = registro.json()["data"]["tokens"]
     renovar = client_publico.post(
         "/api/v1/auth/refresh",
