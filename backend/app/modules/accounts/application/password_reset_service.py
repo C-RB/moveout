@@ -99,7 +99,6 @@ class PasswordResetService:
                 [{"field": "password", "issue": "invalid_password"}],
             ) from error
 
-        hash_contrasena = self._password_hasher.hash(contrasena_normalizada)
         resumen = hash_opaque_token(token)
         ahora_inicial = datetime.now(timezone.utc)
 
@@ -112,6 +111,8 @@ class PasswordResetService:
             ):
                 raise ApiError(422, "INVALID_RESET_TOKEN")
 
+            # El trabajo costoso se reserva para tokens que existen y aún son válidos.
+            hash_contrasena = self._password_hasher.hash(contrasena_normalizada)
             cuenta = self._accounts.get(candidato.user_id, for_update=True)
             if cuenta is None:
                 raise ApiError(422, "INVALID_RESET_TOKEN")

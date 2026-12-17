@@ -12,6 +12,18 @@ from app.modules.accounts.domain.policies import (
 )
 
 
+def _normalizar_texto_de_entrada(valor: object) -> str:
+    if not isinstance(valor, str):
+        raise ValueError("Debe ser un texto")
+    return normalizar_contrasena(valor)
+
+
+def _normalizar_nombre_de_entrada(valor: object) -> str | None:
+    if valor is not None and not isinstance(valor, str):
+        raise ValueError("El nombre debe ser un texto")
+    return normalizar_nombre(valor)
+
+
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -34,12 +46,12 @@ class RegisterRequest(BaseModel):
     @field_validator("password", "password_confirmation", mode="before")
     @classmethod
     def contrasena_se_normaliza_antes_de_validar_longitud(cls, contrasena: str) -> str:
-        return normalizar_contrasena(contrasena)
+        return _normalizar_texto_de_entrada(contrasena)
 
     @field_validator("name", mode="before")
     @classmethod
     def nombre_se_recorta_y_valida(cls, nombre: str | None) -> str | None:
-        return normalizar_nombre(nombre)
+        return _normalizar_nombre_de_entrada(nombre)
 
     @model_validator(mode="after")
     def confirmacion_de_contrasena_coincide(self):
@@ -65,7 +77,7 @@ class LoginRequest(BaseModel):
     @field_validator("password", mode="before")
     @classmethod
     def contrasena_se_normaliza(cls, contrasena: str) -> str:
-        return normalizar_contrasena(contrasena)
+        return _normalizar_texto_de_entrada(contrasena)
 
 
 class AccountOut(BaseModel):
@@ -170,7 +182,7 @@ class ResetPasswordRequest(BaseModel):
     @field_validator("password", "password_confirmation", mode="before")
     @classmethod
     def contrasena_se_normaliza_antes_de_validar_longitud(cls, contrasena: str) -> str:
-        return normalizar_contrasena(contrasena)
+        return _normalizar_texto_de_entrada(contrasena)
 
     @model_validator(mode="after")
     def confirmacion_de_contrasena_coincide(self):
@@ -187,7 +199,7 @@ class ProfilePatch(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def nombre_se_recorta_y_valida(cls, nombre: str) -> str:
-        return normalizar_nombre(nombre)  # type: ignore[return-value]
+        return _normalizar_nombre_de_entrada(nombre)  # type: ignore[return-value]
 
 
 class ProfileOut(BaseModel):

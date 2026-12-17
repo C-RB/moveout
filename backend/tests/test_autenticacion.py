@@ -78,6 +78,42 @@ def _cuerpo_registro(version: str, **cambios) -> dict:
     return cuerpo
 
 
+@pytest.mark.parametrize("valor", [None, 123, [], {}])
+def test_campos_de_tipo_invalido_responden_422(client_publico, client, valor):
+    casos = [
+        (client_publico, "/api/v1/auth/login", {"email": "prueba@example.com", "password": valor}),
+        (client_publico, "/api/v1/auth/register", _cuerpo_registro("prueba", name=valor)),
+        (client_publico, "/api/v1/auth/password/reset", {
+            "reset_token": "x" * 43, "password": valor, "password_confirmation": valor,
+        }),
+    ]
+    for cliente, ruta, cuerpo in casos:
+        if ruta.endswith("register") and valor is None:
+            # El nombre es opcional en el registro.
+            continue
+        respuesta = cliente.post(ruta, json=cuerpo)
+        assert respuesta.status_code == 422, ruta
+        assert respuesta.json()["error"]["code"] == "VALIDATION_ERROR"
+    respuesta = client.patch("/api/v1/me", headers={"If-Match": '"1"'}, json={"name": valor})
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_token_invalido_no_calcula_hash_de_contrasena(client_publico, monkeypatch):
+    from app.modules.accounts.infrastructure.crypto import Argon2PasswordHasher
+
+    def hash_no_permitido(self, password):
+        raise AssertionError("No se debe calcular Argon2 para un token inexistente")
+
+    monkeypatch.setattr(Argon2PasswordHasher, "hash", hash_no_permitido)
+    respuesta = client_publico.post("/api/v1/auth/password/reset", json={
+        "reset_token": "x" * 43, "password": "Frase de prueba segura",
+        "password_confirmation": "Frase de prueba segura",
+    })
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"]["code"] == "INVALID_RESET_TOKEN"
+
+
 def test_openapi_publica_rutas_y_respuestas_de_autenticacion(client_publico):
     esquema = client_publico.get("/openapi.json").json()
     registrar = esquema["paths"]["/api/v1/auth/register"]["post"]["responses"]
