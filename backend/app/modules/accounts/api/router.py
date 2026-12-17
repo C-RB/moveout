@@ -27,7 +27,10 @@ from app.shared.config import settings
 from app.shared.schemas import ErrorResponse
 from app.shared.rate_limit import ProcessRateLimiter
 
-router = APIRouter(prefix="/auth", tags=["Autenticación"])
+router = APIRouter(
+    prefix="/auth", tags=["Autenticación"],
+    responses={500: {"model": ErrorResponse, "description": "Error interno del servidor."}},
+)
 
 
 @router.post(
@@ -55,7 +58,7 @@ router = APIRouter(prefix="/auth", tags=["Autenticación"])
                 }
             },
         },
-        500: {"model": ErrorResponse, "description": "No está desplegada la versión de términos configurada."},
+        500: {"model": ErrorResponse, "description": "Error interno o versión de términos no disponible."},
     },
 )
 def registrar_cuenta(

@@ -18,7 +18,14 @@ from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
 from app.shared.schemas import ErrorResponse
 
-router = APIRouter(tags=["Perfil y preferencias"])
+router = APIRouter(
+    tags=["Perfil y preferencias"],
+    responses={
+        401: {"model": ErrorResponse, "description": "Sesión ausente, inválida o revocada."},
+        404: {"model": ErrorResponse, "description": "Perfil o configuración inexistente."},
+        500: {"model": ErrorResponse, "description": "Error interno del servidor."},
+    },
+)
 
 
 def _version_etag(version: int) -> str:
