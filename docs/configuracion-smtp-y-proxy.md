@@ -1,16 +1,14 @@
 # Configuración de SMTP y del proxy
 
-Esta guía describe el envío de correos de MoveOut y la protección de las rutas de autenticación. Docker Compose incluye la API y PostgreSQL. El proxy de producción se configura en la infraestructura del despliegue.
+## SMTP actual
 
-## Correo de recuperación
+La API de MoveOut envía correos de recuperación de contraseña mediante SMTP. En el entorno local revisado está configurado Gmail por el puerto 587 con STARTTLS, usuario, contraseña y remitente definidos. Las credenciales se guardan en el entorno y deben mantenerse fuera del repositorio.
 
-La API envía un token de recuperación por SMTP. Actualmente no procesa correos entrantes. El proveedor puede ser Gmail para una demostración de bajo volumen o un servicio transaccional como Brevo.
+La API no recibe correos ni consulta un buzón. Para recibir mensajes, la persona utiliza su proveedor de correo. Docker Compose ejecuta la API y PostgreSQL. El servidor SMTP lo proporciona Gmail y la API establece una conexión saliente hacia él.
 
-### Configurar Gmail
+### Configuración local
 
-1. Usa una cuenta dedicada al proyecto y activa la verificación en dos pasos.
-2. Genera una contraseña de aplicación desde [la cuenta de Google](https://myaccount.google.com/apppasswords). La opción puede no estar disponible en cuentas administradas o con Protección Avanzada. Consulta la [ayuda de Google](https://support.google.com/mail/answer/185833?hl=es).
-3. En el archivo `.env` local, completa las variables con la dirección y la contraseña de aplicación. Escríbela sin espacios.
+En el archivo `.env` de la raíz de `moveout`, configura las variables siguientes con una cuenta dedicada al proyecto.
 
 ```dotenv
 SMTP_HOST=smtp.gmail.com
@@ -23,28 +21,9 @@ SMTP_STARTTLS=true
 SMTP_TIMEOUT_SECONDS=10
 ```
 
-El puerto 587 utiliza STARTTLS. Gmail también admite el puerto 465 con TLS implícito, para el que se configura `SMTP_USE_SSL=true` y `SMTP_STARTTLS=false`. Consulta los [servidores y límites de Gmail](https://developers.google.com/workspace/gmail/imap/imap-smtp).
+Para generar la contraseña de aplicación, activa la verificación en dos pasos y entra en [Contraseñas de aplicaciones de Google](https://myaccount.google.com/apppasswords). Consulta la [ayuda de Google](https://support.google.com/accounts/answer/185833?hl=es) si la opción no está disponible. Copia la contraseña sin espacios. Si se expuso una clave, revócala y genera otra.
 
-### Usar Brevo
-
-Si el equipo dispone de un remitente admitido por Brevo, activa el servicio transaccional, genera una clave SMTP y copia el login SMTP indicado en el panel. Para un remitente propio estable, autentica el dominio siguiendo la [guía de Brevo](https://help.brevo.com/hc/en-us/articles/16045394674066-Troubleshooting-Domain-authentication).
-
-```dotenv
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_USERNAME=<login-SMTP>
-SMTP_PASSWORD=<clave-SMTP>
-SMTP_FROM_EMAIL=<remitente-admitido>
-SMTP_USE_SSL=false
-SMTP_STARTTLS=true
-SMTP_TIMEOUT_SECONDS=10
-```
-
-Usa un solo bloque por entorno. Mantén `.env` fuera de Git y utiliza un gestor de secretos en producción. Las credenciales deben configurarse juntas. La API rechaza activar SSL y STARTTLS simultáneamente. Si una clave se compartió o quedó expuesta, revócala y genera otra.
-
-### Aplicar y probar
-
-Desde la raíz de `moveout`, recrea la API para cargar las variables.
+Compose pasa estas variables al contenedor de la API. Si se cambia el archivo `.env`, recrea el contenedor desde la raíz del proyecto.
 
 ```powershell
 docker compose up -d --force-recreate api
@@ -52,51 +31,73 @@ docker compose ps
 Invoke-RestMethod http://localhost:8100/health
 ```
 
-Registra primero una cuenta de prueba con un buzón que controles. En Postman, envía `POST http://localhost:8100/api/v1/auth/password/forgot` con un cuerpo JSON.
+Gmail también admite el puerto 465 con TLS implícito. En ese caso usa `SMTP_USE_SSL=true` y `SMTP_STARTTLS=false`. La API rechaza activar ambos modos a la vez. Consulta los [puertos de Gmail](https://developers.google.com/workspace/gmail/imap/imap-smtp).
+
+### Funcionamiento de la recuperación
+
+1. La persona solicita recuperar su contraseña con `POST /api/v1/auth/password/forgot` y su correo.
+2. Si SMTP está configurado, la API responde 202 tanto para cuentas existentes como inexistentes.
+3. Para una cuenta existente, la API guarda el hash de un token temporal y envía el token por correo en segundo plano.
+4. La persona envía el token y su nueva contraseña a `POST /api/v1/auth/password/reset`. Al completar el cambio se revocan sus sesiones.
+
+Para probar en Postman, registra primero una cuenta con un buzón que controles. En la solicitud de recuperación usa **Body → raw → JSON**.
 
 ```json
 {"email":"cuenta@example.com"}
 ```
 
-Con SMTP configurado, la respuesta es `202 REQUEST_ACCEPTED` exista o no la cuenta. Solo una cuenta registrada recibe el mensaje. Comprueba el buzón y la carpeta de spam. El token vence en un máximo de 15 minutos y se usa en `POST /api/v1/auth/password/reset` junto con `password` y `password_confirmation`. No compartas el token.
+Después de recibir el correo, envía la solicitud de cambio con el token recibido.
 
-Si no hay servidor o remitente configurado, la API responde `503 EMAIL_DELIVERY_UNAVAILABLE`. Si recibes 202 y no llega el mensaje, verifica el registro de la cuenta, las credenciales, la conectividad al puerto SMTP y los registros de la API con `docker compose logs --tail 50 api`. El envío ocurre en segundo plano y un fallo se registra de forma genérica. La respuesta 202 no confirma la entrega.
+```json
+{
+  "reset_token": "<token-recibido>",
+  "password": "<nueva-frase-segura>",
+  "password_confirmation": "<nueva-frase-segura>"
+}
+```
 
-## Límites de autenticación
+El token dura como máximo 15 minutos. Un 202 no confirma la entrega. Si faltan el servidor o el remitente, la API responde `503 EMAIL_DELIVERY_UNAVAILABLE`. Si el correo no llega, comprueba que la cuenta exista, revisa spam y consulta los registros con `docker compose logs --tail 50 api`. Los fallos de envío se registran de forma genérica para proteger los datos.
 
-La API limita solicitudes por IP y, según la ruta, por correo normalizado o hash del token. Cada proceso mantiene su propio contador en memoria. Los valores predeterminados se pueden ajustar en `.env`.
+## Proxy de producción
 
-| Ruta bajo `/api/v1/auth` | Solicitudes por 15 minutos | Variable del límite |
-| --- | ---: | --- |
-| `/register` | 5 | `AUTH_REGISTER_LIMIT` |
-| `/login` | 10 | `AUTH_LOGIN_LIMIT` |
-| `/password/forgot` | 3 | `AUTH_PASSWORD_FORGOT_LIMIT` |
-| `/password/reset` | 5 | `AUTH_PASSWORD_RESET_LIMIT` |
-| `/refresh` | 20 | `AUTH_REFRESH_LIMIT` |
-| `/logout` | 20 | `AUTH_LOGOUT_LIMIT` |
+El repositorio todavía no despliega un proxy. Compose publica los puertos locales de la API y PostgreSQL para desarrollo. El equipo debe configurar el proxy y la red al desplegar el servicio.
 
-Las variables correspondientes `AUTH_*_WINDOW_SECONDS` definen las ventanas. Al superar un límite, la API devuelve 429 con `Retry-After`. Los contadores locales se reinician con el proceso y no se comparten entre réplicas.
+### Preparar la red y HTTPS
 
-## Proxy en producción
-
-1. Termina HTTPS en el proxy y permite acceso público únicamente al proxy. Mantén la API y PostgreSQL en una red privada. Los puertos publicados en Compose son para desarrollo.
-2. En el primer proxy de confianza, reemplaza las cabeceras de IP y protocolo recibidas del cliente. Si hay varios saltos, configura la cadena de proxies confiables según la infraestructura.
-3. Configura Uvicorn con `--proxy-headers --forwarded-allow-ips` y las IP o redes privadas de los proxies confiables. El comando actual del contenedor no declara una lista explícita. Evita confiar en `*`.
-4. Aplica límites por IP y ruta en el proxy. Si hay varias instancias, utiliza un servicio de límites globales con almacenamiento compartido, por ejemplo Redis con [Envoy Gateway](https://gateway.envoyproxy.io/docs/concepts/rate-limiting/). Define el comportamiento ante una caída del almacenamiento.
-5. Configura respuestas 429 con `Retry-After` y el formato de error del [contrato API](contrato-API.md). Evita registrar cuerpos, contraseñas y tokens.
-
-En el comando de arranque de la API, conserva la ejecución de migraciones y especifica la dirección real del proxy. El siguiente ejemplo usa una IP ilustrativa que debes reemplazar por la de tu red.
+1. Publica únicamente el proxy con HTTPS y un certificado válido. Mantén PostgreSQL y la API en la red privada. Retira la publicación de sus puertos en el despliegue de producción.
+2. Configura el proxy para reenviar las solicitudes a la API por su dirección privada, por ejemplo `http://api:8000` si comparten la red Docker.
+3. En el primer proxy de confianza, reemplaza `X-Forwarded-For` y `X-Forwarded-Proto` con los valores de la conexión recibida. Si hay un balanceador anterior, configura explícitamente los saltos confiables.
+4. Configura Uvicorn para aceptar esas cabeceras solo desde el proxy. Conserva las migraciones al iniciar la API. El comando siguiente usa una IP de ejemplo que debes sustituir por la dirección real del proxy.
 
 ```sh
 alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=172.30.0.2
 ```
 
-### Ejemplo local con Nginx
+Evita `--forwarded-allow-ips=*`. El comando actual del contenedor no declara una lista explícita de proxies confiables.
 
-Este ejemplo muestra un límite de ráfagas para recuperación. Requiere que Nginx pueda resolver `api:8000` en la red de Compose. No se instala automáticamente con el proyecto.
+### Configurar límites compartidos
+
+La API limita cada ruta por IP y por correo normalizado o hash del token, según la operación. Los contadores viven en cada proceso y se reinician con él.
+
+| Ruta bajo `/api/v1/auth` | Límite local predeterminado |
+| --- | ---: |
+| `/register` | 5 por 15 minutos |
+| `/login` | 10 por 15 minutos |
+| `/password/forgot` | 3 por 15 minutos |
+| `/password/reset` | 5 por 15 minutos |
+| `/refresh` | 20 por 15 minutos |
+| `/logout` | 20 por 15 minutos |
+
+Configura en el proxy límites por IP, método y ruta. Para compartir contadores entre instancias, utiliza un servicio de límites globales con almacenamiento compartido, como Redis con [Envoy Gateway](https://gateway.envoyproxy.io/docs/concepts/rate-limiting/). Define una política independiente por ruta y una respuesta ante fallos del almacenamiento. Mantén activos los límites locales de la API.
+
+Configura el rechazo por cuota con HTTP 429, la cabecera `Retry-After` y el formato de error del [contrato API](contrato-API.md). El proxy debe evitar registrar cuerpos de autenticación y tokens.
+
+### Ejemplo de límite con Nginx
+
+Para un único Nginx, este fragmento ilustra cómo limitar ráfagas en la ruta de recuperación. Requiere acceso a `api:8000` desde la red del proxy. El bloque escucha HTTP para pruebas locales. En producción se debe configurar HTTPS y proteger la red.
 
 ```nginx
-# Dentro del bloque http
+# Dentro de http
 limit_req_zone $binary_remote_addr zone=recuperacion:10m rate=1r/m;
 
 server {
@@ -125,23 +126,6 @@ server {
 }
 ```
 
-La zona de Nginx se comparte entre sus procesos de trabajo. Cada instancia mantiene su propia zona. El algoritmo regula la tasa media y las ráfagas, por lo que el ejemplo no reproduce la cuota de 3 solicitudes por 15 minutos. Para aplicar cuotas exactas entre instancias, configura un servicio global por ruta. Consulta la [documentación de límites de Nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
+Nginx comparte la zona entre sus procesos de trabajo dentro de una instancia. El algoritmo regula la tasa media y las ráfagas. El ejemplo requiere configurar las demás rutas y no reproduce la cuota exacta de 3 solicitudes por 15 minutos. Consulta la [documentación de límites de Nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
 
-Antes de publicar, comprueba desde una IP de prueba que la ruta excedida responde 429, que los contadores se comparten entre instancias y que la API recibe la IP real solo desde proxies confiables.
-
-## Términos y migraciones
-
-El registro exige la versión configurada en `CURRENT_TERMS_VERSION`. Para el MVP, `2026-12-15` se publica en la migración `0008`. Consulta [Términos y Condiciones](terminos-condiciones-v1.md). Una versión nueva requiere una migración con un identificador nuevo y la actualización de la configuración. Completa los datos pendientes del texto antes de un lanzamiento público.
-
-### Bases antiguas de la rama de autenticación
-
-Si una base local aplicó la antigua migración `0004` de términos, respáldala antes de intervenir. Comprueba que `alembic_version` sea `0004`, que exista el término `2026-12-15` y que falte `consentimiento.fecha_recepcion`. Solo si se cumplen las tres condiciones, detén la API y marca la revisión anterior antes de actualizar.
-
-```powershell
-docker compose stop api
-docker compose run --rm --no-deps api alembic stamp 0003
-docker compose run --rm --no-deps api alembic upgrade head
-docker compose up -d api
-```
-
-Las bases que ya aplicaron `0004` de `develop` continúan desde su revisión actual. Si el esquema no coincide con las condiciones anteriores, revisa las migraciones antes de cambiar la marca.
+Antes de publicar, comprueba que las solicitudes atraviesen el proxy, que una cuota excedida devuelva 429 y que los contadores se compartan entre las instancias cuando corresponda. Verifica también que un cliente externo no pueda falsificar su IP mediante cabeceras.
