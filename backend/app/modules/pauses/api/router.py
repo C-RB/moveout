@@ -3,9 +3,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.modules.pauses.api.dependencies import get_pause_service
-from app.modules.pauses.api.schemas import PauseIn, PauseListOut, PauseOut, PauseResponse, PauseState
+from app.modules.pauses.api.dependencies import get_pause_service, obtener_servicio_resultados
+from app.modules.pauses.api.schemas import (
+    PauseIn,
+    PauseListOut,
+    PauseOut,
+    PauseResponse,
+    PauseState,
+    ResultadoPausaIn,
+    ResultadoPausaOut,
+    ResultadoPausaResponse,
+)
 from app.modules.pauses.application.pause_service import PauseService
+from app.modules.pauses.application.servicio_resultados import ServicioResultados
 from app.shared.auth import current_user_id
 from app.shared.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from app.shared.schemas import Instant, PaginationOut
@@ -50,3 +60,14 @@ def get_pause(
     service: PauseService = Depends(get_pause_service),
 ):
     return PauseResponse(data=PauseOut.from_pause(service.get(user_id, pause_id)))
+
+
+@router.post("/pauses/{pause_id}/results", response_model=ResultadoPausaResponse)
+def registrar_resultado_pausa(
+    pause_id: uuid.UUID,
+    body: ResultadoPausaIn,
+    usuario_id: uuid.UUID = Depends(current_user_id),
+    servicio: ServicioResultados = Depends(obtener_servicio_resultados),
+):
+    respuesta = servicio.registrar(usuario_id, pause_id, body.a_resultado(pause_id))
+    return ResultadoPausaResponse(data=ResultadoPausaOut.desde_respuesta(respuesta))

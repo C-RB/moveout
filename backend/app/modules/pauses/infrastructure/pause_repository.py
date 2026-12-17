@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.pauses.domain.entities import FrozenConfiguration, Pause
@@ -112,6 +112,9 @@ class SqlPauseRepository:
             )
         )
         self._session.flush()
+
+    def cambiar_estado(self, pause_id: uuid.UUID, state: str) -> None:
+        self._session.execute(update(PauseRow).where(PauseRow.pausa_id == pause_id).values(estado_pausa=state))
 
     def _first(self, *conditions) -> Pause | None:
         row = self._session.scalars(select(PauseRow).where(*conditions)).first()
