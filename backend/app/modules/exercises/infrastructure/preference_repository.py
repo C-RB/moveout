@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.orm import Session
 
@@ -122,3 +122,6 @@ class SqlPreferenceRepository:
         ]
         if rows:
             self._session.execute(insert(preference_context), rows)
+
+    def incrementar_configuracion(self, user_id: uuid.UUID) -> None:
+        self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})

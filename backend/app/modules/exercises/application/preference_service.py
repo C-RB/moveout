@@ -56,6 +56,7 @@ class PreferenceService:
         if not saved:
             raise ApiError(412, "VERSION_CONFLICT")
 
+        self._preferences.incrementar_configuracion(user_id)
         self._commit()
         return exercise, self._preferences.get(user_id, exercise_id)
 
