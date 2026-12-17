@@ -13,6 +13,7 @@ from app.modules.pauses.application.pause_service import PauseService
 from app.modules.pauses.application.servicio_resultados import ServicioResultados
 from app.modules.pauses.infrastructure.cupo_diario import CupoDiarioCompartido
 from app.modules.pauses.infrastructure.intervention_reader import SqlInterventionReader
+from app.modules.pauses.infrastructure.lector_giros import LectorSqlGiros
 from app.modules.pauses.infrastructure.pause_repository import SqlPauseRepository
 from app.modules.pauses.infrastructure.repositorio_recompensas import RepositorioSqlRecompensas
 from app.modules.pauses.infrastructure.repositorio_resultados import RepositorioSqlResultados
@@ -31,7 +32,7 @@ def get_pause_service(session: Session = Depends(get_session)) -> PauseService:
         SqlPauseRepository(session),
         SqlInterventionReader(session),
         selector,
-        preferences,
+        LectorSqlGiros(session),
         session.commit,
     )
 
