@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import datetime, time
 
 from app.modules.daily_limit.domain.entities import DailyLimit, DailyLimitValues
 
@@ -17,6 +17,15 @@ DEFAULT_VALUES = DailyLimitValues(
 def default_daily_limit() -> DailyLimit:
     """La versión 0 indica que la persona aún no guardó su límite: el primer PUT usa If-Match "0"."""
     return DailyLimit(values=DEFAULT_VALUES, version=0, updated_at=None, pending=None)
+
+
+def effective_values(limit: DailyLimit | None, now: datetime) -> DailyLimitValues:
+    """La configuración que rige en `now`, contando una pendiente que ya debía regir. No escribe nada."""
+    if limit is None:
+        return DEFAULT_VALUES
+    if limit.pending is not None and limit.pending.effective_from <= now:
+        return limit.pending.values
+    return limit.values
 
 
 # minutos_base es smallint con CHECK 1..1440 en la base: un día no tiene más minutos.

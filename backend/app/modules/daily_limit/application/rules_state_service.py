@@ -4,13 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.modules.daily_limit.application.daily_limit_service import DailyLimitService, utc_now
-from app.modules.daily_limit.domain.balance import DailyBalance, calculate_balance
+from app.modules.daily_limit.application.daily_quota import DailyQuota
+from app.modules.daily_limit.domain.balance import DailyBalance
 from app.modules.daily_limit.domain.progress import DailyProgress
-from app.modules.daily_limit.domain.repositories import DailyLimitRepository
-from app.modules.daily_limit.domain.usage_history import UsageHistory
 from app.modules.rules.domain.entities import Rule
 from app.modules.rules.domain.repositories import RuleRepository
-from app.shared.logical_day import Day, calcular_dia_logico
+from app.shared.logical_day import Day
 from app.shared.pagination import MAX_LIMIT
 
 
@@ -26,33 +25,24 @@ class RulesStateService:
     def __init__(
         self,
         daily_limits: DailyLimitService,
-        limits: DailyLimitRepository,
-        history: UsageHistory,
+        quota: DailyQuota,
         progress: DailyProgress,
         rules: RuleRepository,
         now: Callable[[], datetime] = utc_now,
     ):
         self._daily_limits = daily_limits
-        self._limits = limits
-        self._history = history
+        self._quota = quota
         self._progress = progress
         self._rules = rules
         self._now = now
 
     def get(self, user_id: uuid.UUID) -> RulesState:
-        # Primero el límite: si una pendiente ya debía regir, se aplica y cambia la hora de reinicio.
-        limit = self._daily_limits.get(user_id).values
-        day = calcular_dia_logico(self._now(), self._limits.time_zone(user_id), limit.reset_time)
-
-        usage = self._history.usage(user_id, limit.app_packages, day.starts_at, day.ends_at)
-        balance = calculate_balance(
-            limit,
-            self._progress.reward_minutes(user_id, day.logical_day),
-            sum(sample.seconds for sample in usage),
-        )
+        # Si una pendiente ya debía regir, la aplica y la guarda, como GET /me/daily-limit.
+        self._daily_limits.get(user_id)
+        quota = self._quota.today(user_id, self._now())
         return RulesState(
-            day=day,
-            balance=balance,
+            day=quota.day,
+            balance=quota.balance,
             compliant_days=self._progress.current_streak(user_id),
             rules=self._enabled_rules(user_id),
         )

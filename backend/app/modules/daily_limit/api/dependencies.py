@@ -2,6 +2,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.modules.daily_limit.application.daily_limit_service import DailyLimitService
+from app.modules.daily_limit.application.daily_quota import DailyQuota
 from app.modules.daily_limit.application.rules_state_service import RulesStateService
 from app.modules.daily_limit.application.suggestion_service import SuggestionService
 from app.modules.daily_limit.infrastructure.daily_limit_repository import SqlDailyLimitRepository
@@ -19,12 +20,14 @@ def get_suggestion_service(session: Session = Depends(get_session)) -> Suggestio
     return SuggestionService(SqlDailyLimitRepository(session), SqlUsageHistory(session))
 
 
+def get_daily_quota(session: Session = Depends(get_session)) -> DailyQuota:
+    return DailyQuota(SqlDailyLimitRepository(session), SqlUsageHistory(session), SqlDailyProgress(session))
+
+
 def get_rules_state_service(session: Session = Depends(get_session)) -> RulesStateService:
-    limits = SqlDailyLimitRepository(session)
     return RulesStateService(
-        DailyLimitService(limits, session.commit),
-        limits,
-        SqlUsageHistory(session),
+        DailyLimitService(SqlDailyLimitRepository(session), session.commit),
+        get_daily_quota(session),
         SqlDailyProgress(session),
         SqlRuleRepository(session),
     )
