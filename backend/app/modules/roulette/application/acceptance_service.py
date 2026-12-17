@@ -6,7 +6,8 @@ from datetime import datetime
 from app.modules.daily_limit.application.daily_quota import DailyQuota
 from app.modules.roulette.application.spin_service import SPINNABLE_STATES, utc_now
 from app.modules.roulette.domain.draw import ACTIVITY
-from app.modules.roulette.domain.entities import Intervention, RewardDecision, Spin
+from app.modules.interventions.domain.entities import Intervention, RewardDecision
+from app.modules.roulette.domain.entities import Spin
 from app.modules.roulette.domain.repositories import InterventionRepository, SpinRepository
 from app.shared.acknowledgement import Acknowledgement
 from app.shared.errors import ApiError
@@ -50,6 +51,7 @@ class AcceptanceService:
             if not previous.same_request:
                 raise ApiError(409, "IDEMPOTENCY_CONFLICT")
             return self._acceptance(
+                user_id,
                 Acknowledgement(event_id, "DUPLICATE", previous.received_at),
                 previous.spin_id,
                 self._interventions.decision_for(previous.spin_id),
@@ -58,7 +60,7 @@ class AcceptanceService:
         spin = self._spins.find_owned(user_id, spin_id)
         if spin is None:
             raise ApiError(404, "RESOURCE_NOT_FOUND")
-        self._require_acceptable(spin)
+        self._require_acceptable(user_id, spin)
 
         received_at = self._now()
         if spin.draw.outcome == ACTIVITY:
@@ -71,15 +73,17 @@ class AcceptanceService:
         self._interventions.add_decision(user_id, spin.intervention_id, spin.id, decision)
         self._spins.record_acceptance(user_id, event_id, spin.id, occurred_at, received_at)
         self._commit()
-        return self._acceptance(Acknowledgement(event_id, "ACCEPTED", received_at), spin.id, decision)
+        return self._acceptance(user_id, Acknowledgement(event_id, "ACCEPTED", received_at), spin.id, decision)
 
-    def _acceptance(self, ack: Acknowledgement, spin_id: uuid.UUID, decision: RewardDecision) -> Acceptance:
+    def _acceptance(
+        self, user_id: uuid.UUID, ack: Acknowledgement, spin_id: uuid.UUID, decision: RewardDecision
+    ) -> Acceptance:
         spin = self._spins.get(spin_id)
         return Acceptance(
             ack=ack,
             spin=spin,
             decision=decision,
-            intervention=self._interventions.get(spin.intervention_id),
+            intervention=self._interventions.get(user_id, spin.intervention_id),
         )
 
     def _decide_prize(
@@ -97,12 +101,12 @@ class AcceptanceService:
         self._interventions.set_state(spin.intervention_id, "PRIZE_ACCEPTED")
         return RewardDecision(reason="GRANTED", reward=reward)
 
-    def _require_acceptable(self, spin: Spin) -> None:
+    def _require_acceptable(self, user_id: uuid.UUID, spin: Spin) -> None:
         """Solo el último giro, sin decisión previa ni descartado, de una intervención todavía abierta.
 
         Un premio rechazado por DAILY_CAP no queda aceptado, pero ya tiene su decisión.
         """
-        intervention = self._interventions.get(spin.intervention_id)
+        intervention = self._interventions.get(user_id, spin.intervention_id)
         latest = self._spins.latest_id(spin.intervention_id) == spin.id
         decided = spin.accepted or self._interventions.has_decision(spin.id)
         if spin.discarded or decided or not latest or intervention.state not in SPINNABLE_STATES:

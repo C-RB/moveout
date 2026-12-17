@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from app.modules.roulette.domain.entities import Intervention, Reward, RewardDecision, Spin
+from app.modules.interventions.domain.entities import Intervention, Reward, RewardDecision
+from app.modules.roulette.domain.entities import Spin
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ class SpinRepository(Protocol):
 
 
 class InterventionRepository(Protocol):
-    def get(self, intervention_id: uuid.UUID) -> Intervention: ...
+    def get(self, user_id: uuid.UUID, intervention_id: uuid.UUID) -> Intervention: ...
 
     def set_state(self, intervention_id: uuid.UUID, state: str) -> None: ...
 
