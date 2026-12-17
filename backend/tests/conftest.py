@@ -1,6 +1,8 @@
+import hashlib
 import os
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import jwt
@@ -20,12 +22,15 @@ TEST_URL = ADMIN_URL.set(database="moveout_test")
 
 os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
 os.environ["JWT_SECRET"] = "secreto-solo-para-pruebas-de-32-bytes"
+os.environ["CURRENT_TERMS_VERSION"] = "prueba-vigente"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+from app.modules.accounts.api.dependencies import get_auth_rate_limiter  # noqa: E402
+from app.shared import database as database_module  # noqa: E402
 from app.shared.database import engine  # noqa: E402
 
 
@@ -44,6 +49,7 @@ def database():
 
 @pytest.fixture(autouse=True)
 def clean_tables(database):
+    get_auth_rate_limiter().limpiar()
     with engine.begin() as connection:
         connection.execute(text("TRUNCATE usuario, ejercicio, definicion_trofeo, finalidad, version_terminos CASCADE"))
 
@@ -171,7 +177,23 @@ def create_exercise(
 
 
 def client_for(user_id: uuid.UUID) -> TestClient:
-    claims = {"sub": str(user_id), "exp": int(time.time()) + 900}
+    sesion_id = uuid.uuid4()
+    expiracion = datetime.now(timezone.utc) + timedelta(days=7)
+    with database_module.SessionLocal.begin() as session:
+        session.execute(text("""INSERT INTO sesion
+           (sesion_id, usuario_id, familia_sesion_id, token_renovacion_hash, fecha_expiracion)
+           VALUES (:sesion_id, :usuario_id, :familia_id, :hash, :expiracion)"""), {
+            "sesion_id": sesion_id,
+            "usuario_id": user_id,
+            "familia_id": uuid.uuid4(),
+            "hash": hashlib.sha256(uuid.uuid4().bytes).hexdigest(),
+            "expiracion": expiracion,
+        })
+    claims = {
+        "sub": str(user_id),
+        "sid": str(sesion_id),
+        "exp": int(time.time()) + 900,
+    }
     token = jwt.encode(claims, os.environ["JWT_SECRET"], algorithm="HS256")
     return TestClient(app, headers={"Authorization": f"Bearer {token}"})
 

@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AwareDatetime, BaseModel, BeforeValidator
 
@@ -30,6 +30,17 @@ def _validar_sintaxis_instante(valor: object) -> object:
 
 
 InstantEstricto = Annotated[Instant, BeforeValidator(_validar_sintaxis_instante)]
+
+
+class ApiErrorOut(BaseModel):
+    code: str
+    message: str
+    details: list[dict[str, Any]]
+    request_id: str
+
+
+class ErrorResponse(BaseModel):
+    error: ApiErrorOut
 
 
 class PaginationOut(BaseModel):

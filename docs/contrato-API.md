@@ -58,7 +58,9 @@
 | #54 | **POST** | /interventions/{id}/delivery-events | Camilo |
 | #55 | **GET** | /pauses | Camilo |
 
-## Contrato #01
+**Estado de implementación backend de Belén:** los contratos #01–#10 están implementados. El OpenAPI de endpoints de Belén refleja las rutas presentes en el código.
+
+## Contrato #01 — Implementado en backend
 
 **Responsable: Belén | POST /auth/register**
 
@@ -71,23 +73,23 @@
 | **URL completa** | https://[dominio]/api/v1/auth/register |
 | **Parámetros de entrada** | No tiene parámetros de ruta ni de consulta. |
 | **Cabeceras requeridas** | Content-Type: application/json; Accept: application/json |
-| **Cuerpo de solicitud** | {email:string, password:string, password_confirmation:string, terms_version:string, terms_accepted:true, adult_confirmed:true}. |
+| **Cuerpo de solicitud** | `{email, password, password_confirmation, terms_accepted:true, terms_version, adult_confirmed:true, name?}`. `name` puede omitirse o ser `null`; si se envía como texto no debe superar 100 caracteres, se recortan espacios y no puede quedar vacío. No se permiten propiedades adicionales. |
 | **Autenticación** | No requiere access token; registro público controlado. |
 | **Respuesta / esquema** | 201 {data:{user:Account, tokens:TokenPair}}. Registro exitoso; respuesta pública sin access token previo. |
-| **Reglas y validaciones** | Registrar cuenta de mayor de 18 años con correo válido y contraseña segura. password_confirmation debe coincidir con password y no se persiste. terms_accepted=true y terms_version deben coincidir con los Términos vigentes publicados por GET /privacy/notices; registrar en servidor la versión y fecha/hora de aceptación. adult_confirmed=true constituye autodeclaración de mayoría de edad, no verificación de identidad. Responder 422 AGE_REQUIREMENT cuando falte o sea falsa, 422 VALIDATION_ERROR cuando la confirmación de contraseña o términos sean inválidos, 409 EMAIL_ALREADY_REGISTERED por correo duplicado y 429 RATE_LIMITED por exceso de intentos. Almacenar hash no reversible; requiere conexión. La aceptación de términos no implica consentimientos opcionales ni permisos Android. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Correo válido de hasta 254 caracteres; el backend recorta espacios y convierte a minúsculas. La contraseña y su confirmación se normalizan a NFC antes de compararse y deben tener entre 15 y 128 puntos de código Unicode; no se exigen reglas de composición. `terms_accepted` y `adult_confirmed` deben ser literalmente `true`; su ausencia o falsedad produce `422 VALIDATION_ERROR` (el código no emite `AGE_REQUIREMENT`). `terms_version` debe coincidir con `CURRENT_TERMS_VERSION` y esa versión debe existir en `version_terminos`: configuración vacía o discrepante produce `422 VALIDATION_ERROR`; una versión configurada sin fila publicada produce `500 TERMS_VERSION_UNAVAILABLE`. El nombre es opcional. Campos extra se rechazan. Cuenta, configuración inicial, revisión global, aceptación de términos y sesión se crean en una transacción. La contraseña se guarda con Argon2id; la sesión guarda el hash del refresh token. Se devuelve un JWT de acceso con vigencia máxima de 15 minutos y un refresh opaco con vigencia máxima de 30 días. Correo duplicado: `409 EMAIL_ALREADY_REGISTERED`. Límite local en memoria por proceso, IP y correo normalizado, predeterminado a 5 solicitudes por 15 minutos; al excederlo responde `429 RATE_LIMITED` con `Retry-After`. En producción también se debe limitar en el proxy o borde. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. `adult_confirmed` es una autocertificación, no verificación de identidad. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **201** | Cuenta creada | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":null,"created_at":"2026-10-09T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}}` |
-| **429** | Demasiadas solicitudes de registro | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
-| **409** | Correo duplicado | `{"error":{"code":"EMAIL_ALREADY_REGISTERED","message":"El correo ya existe","details":[],"request_id":"req_ejemplo"}}` |
-| **422** | Campos inválidos | `{"error":{"code":"VALIDATION_ERROR","message":"Revisar campos","details":[],"request_id":"req_ejemplo"}}` |
-| **500** | Error interno | `{"error":{"code":"INTERNAL_ERROR","message":"Error del servidor","details":[],"request_id":"req_ejemplo"}}` |
+| **201** | Cuenta creada; incluye `Cache-Control: no-store`. El refresh token vence como máximo en 30 días. | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":null,"created_at":"2026-12-14T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2027-01-13T15:00:00Z"}}}` |
+| **409** | Correo duplicado | `{"error":{"code":"EMAIL_ALREADY_REGISTERED","message":"No se puede completar la operación","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Cuerpo inválido, confirmación de contraseña inválida o versión de términos no vigente | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[{"field":"terms_version","issue":"invalid_terms_version"}],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` en segundos | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
+| **500** | La versión configurada no está publicada (`TERMS_VERSION_UNAVAILABLE`) o ocurrió un error interno (`INTERNAL_ERROR`) | `{"error":{"code":"TERMS_VERSION_UNAVAILABLE","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #02
+## Contrato #02 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/login**
 
@@ -100,23 +102,23 @@
 | **URL completa** | https://[dominio]/api/v1/auth/login |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json |
-| **Cuerpo de solicitud** | {email:string, password:string}. |
+| **Cuerpo de solicitud** | `{email, password}`. No se permiten propiedades adicionales. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 200 {data:{user:Account, tokens:TokenPair}}. |
-| **Reglas y validaciones** | Verificar credenciales sin revelar si el correo existe. Credenciales incorrectas: 401 INVALID_CREDENTIALS; solicitudes excesivas: 429 RATE_LIMITED; formato inválido: 422 VALIDATION_ERROR. Emisión de tokens conforme a RNF-07. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Correo válido de hasta 254 caracteres, recortado y convertido a minúsculas. Contraseña entre 1 y 128 caracteres después de normalizar a NFC. Credenciales incorrectas devuelven siempre `401 INVALID_CREDENTIALS`, tanto para una cuenta inexistente como para una contraseña equivocada. Al autenticar correctamente, el servidor emite un JWT de acceso con vigencia máxima de 15 minutos y un refresh opaco con vigencia máxima de 30 días; el refresh se guarda como hash. Límite local en memoria por proceso, IP y correo normalizado, predeterminado a 10 solicitudes por 15 minutos; al excederlo responde `429 RATE_LIMITED` con `Retry-After`. En producción también se debe limitar en el proxy o borde. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **200** | Respuesta exitosa conforme al esquema | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":"Usuario ejemplo","created_at":"2026-10-09T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}}` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_CREDENTIALS","message":"Credenciales incorrectas","details":[],"request_id":"req_ejemplo"}}` |
-| **429** | Límite de intentos de autenticación | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
-| **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
-| **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
+| **200** | Sesión iniciada; incluye `Cache-Control: no-store`. | `{"data":{"user":{"id":"11111111-1111-4111-8111-111111111111","email":"usuario@ejemplo.cl","name":"Usuario ejemplo","created_at":"2026-12-14T15:00:00Z"},"tokens":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2027-01-13T15:00:00Z"}}}` |
+| **401** | Credenciales inválidas; mismo código para correo inexistente y contraseña incorrecta | `{"error":{"code":"INVALID_CREDENTIALS","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Cuerpo inválido | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` en segundos | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
+| **500** | Error interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #03
+## Contrato #03 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/refresh**
 
@@ -125,26 +127,27 @@
 | **Ruta del Endpoint** | /auth/refresh |
 | **Versión de la API** | v1 |
 | **Método HTTP** | POST |
-| **Descripción** | Rota el refresh token y devuelve credenciales nuevas. |
+| **Descripción** | Consume el refresh token actual, crea una sesión sucesora en la misma familia y devuelve un nuevo par de tokens. |
 | **URL completa** | https://[dominio]/api/v1/auth/refresh |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json |
 | **Cuerpo de solicitud** | {refresh_token:string}. Sin Bearer requerido. |
 | **Autenticación** | Refresh token enviado en cuerpo de solicitud. |
-| **Respuesta / esquema** | 200 {data:TokenPair}. |
-| **Reglas y validaciones** | El refresh token es obligatorio, de un solo uso y se rota en cada renovación válida. Vencido, revocado o reutilizado: 401 INVALID_REFRESH_TOKEN. Ante respuesta perdida no se reutiliza indefinidamente el refresh antiguo; se requiere nueva autenticación cuando corresponda. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Respuesta / esquema** | 200 `{data:TokenPair}`. Incluye `Cache-Control: no-store`. |
+| **Reglas y validaciones** | El refresh token opaco (32–512 caracteres en el cuerpo; 256 bits generado por el servidor) es de un solo uso. La renovación valida expiración/revocación y bloquea la sesión durante la rotación. Una renovación válida revoca el registro anterior y crea uno sucesor con el mismo usuario y familia. Token desconocido, vencido o revocado: `401 INVALID_REFRESH_TOKEN`. Reutilizar un token rotado revoca toda la familia y exige iniciar sesión otra vez. Límite local en memoria por proceso e IP/token, predeterminado a 20 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. El access token vence en un máximo de 15 minutos y el refresh en un máximo de 30 días. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **200** | Respuesta exitosa conforme al esquema | `{"data":{"access_token":"TOKEN_EJEMPLO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_EJEMPLO","refresh_expires_at":"2026-11-08T15:00:00Z"}}` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"Refresh token inválido o revocado","details":[],"request_id":"req_ejemplo"}}` |
+| **200** | Par nuevo de tokens | `{"data":{"access_token":"TOKEN_ACCESO_NUEVO","token_type":"Bearer","expires_in":900,"refresh_token":"REFRESH_NUEVO","refresh_expires_at":"2027-01-13T15:00:00Z"}}` |
+| **401** | Refresh token inválido, vencido, revocado o reutilizado | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #04
+## Contrato #04 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/logout**
 
@@ -160,19 +163,20 @@
 | **Cuerpo de solicitud** | {refresh_token:string}. |
 | **Autenticación** | Refresh token enviado en cuerpo de solicitud. |
 | **Respuesta / esquema** | 204 sin cuerpo. |
-| **Reglas y validaciones** | Invalidar refresh token y sesión asociada. Token ya revocado: 204; token inválido: 401. D06 propone comprobar revocación de sesión también al usar access token. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Un refresh token reconocido revoca todas las sesiones de su familia; repetir la solicitud con el token ya revocado responde `204`. Un token desconocido responde `401 INVALID_REFRESH_TOKEN`. El cierre es público y recibe el token en el cuerpo. Límite local en memoria por proceso e IP/token, predeterminado a 20 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. Las rutas protegidas comprueban en base de datos que el `sid` del JWT siga vigente y no esté revocado. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **204** | Operación completada sin cuerpo | `(sin cuerpo)` |
-| **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"Refresh token inválido","details":[],"request_id":"req_ejemplo"}}` |
+| **401** | Token de renovación desconocido | `{"error":{"code":"INVALID_REFRESH_TOKEN","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #05
+## Contrato #05 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/password/forgot**
 
@@ -188,19 +192,20 @@
 | **Cuerpo de solicitud** | {email:string}. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 202 {data:{status:"REQUEST_ACCEPTED"}}. |
-| **Reglas y validaciones** | Devolver siempre 202 REQUEST_ACCEPTED, exista o no la cuenta; no filtrar identidades. Token de recuperación de un solo uso enviado por canal verificado, nunca en JSON. 429 RATE_LIMITED para exceso de solicitudes. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | Con SMTP configurado, responder siempre `202 REQUEST_ACCEPTED`, exista o no la cuenta; la respuesta no revela identidades ni incluye el token. Para una cuenta existente, invalida solicitudes anteriores, guarda solo el hash SHA-256 de un token aleatorio de 256 bits con vigencia máxima de 15 minutos y agenda su envío mediante SMTP en segundo plano. Un fallo de entrega se registra sin incluir correo ni token; la respuesta HTTP permanece genérica. SMTP ausente o incompleto produce `503 EMAIL_DELIVERY_UNAVAILABLE` antes de consultar la cuenta, igual para correos existentes o inexistentes. Límite local en memoria por proceso e IP/correo, predeterminado a 3 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. El despliegue debe configurar un servidor SMTP seguro para habilitar esta operación. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **202** | Respuesta exitosa conforme al esquema | `{"data":{"status":"REQUEST_ACCEPTED"}}` |
-| **429** | Exceso de solicitudes de recuperación | `{"error":{"code":"RATE_LIMITED","message":"Inténtelo más tarde","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Exceso de solicitudes; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **503** | SMTP no configurado | `{"error":{"code":"EMAIL_DELIVERY_UNAVAILABLE","message":"No se puede completar la operación","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #06
+## Contrato #06 — Implementado en backend
 
 **Responsable: Belén  |  POST /auth/password/reset**
 
@@ -216,18 +221,19 @@
 | **Cuerpo de solicitud** | {reset_token:string, password:string, password_confirmation:string}. |
 | **Autenticación** | No requiere Bearer; validaciones de acceso público. |
 | **Respuesta / esquema** | 204 sin cuerpo. |
-| **Reglas y validaciones** | Token de recuperación de un solo uso, vigente y coincidente; contraseñas iguales. 422 INVALID_RESET_TOKEN o VALIDATION_ERROR. Revocar todas las sesiones y refresh tokens del usuario al completar el cambio. |
-| **Trazabilidad SRS** | Trazabilidad: RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. Deben cumplirse HTTPS, contraseñas con hash no reversible, tokens cortos de máximo 15 minutos, refresh de máximo 30 días con rotación y revocación; se informará la restricción de registro a mayores de 18 años. La confirmación adult_confirmed es propuesta de implementación, no un mecanismo de verificación de identidad prescrito por SRS. |
+| **Reglas y validaciones** | `reset_token` es obligatorio (32–512 caracteres), de un solo uso y vence como máximo a los 15 minutos. La nueva contraseña y confirmación deben coincidir luego de normalizar a NFC y cumplir entre 15 y 128 puntos de código Unicode. Token desconocido, vencido o ya consumido: `422 INVALID_RESET_TOKEN`; cuerpo o contraseña inválidos: `422 VALIDATION_ERROR`. El consumo, actualización del hash Argon2id, invalidación de otros tokens de restablecimiento y revocación de todas las sesiones del usuario ocurren en una única transacción. Límite local en memoria por proceso e IP/token, predeterminado a 5 solicitudes por 15 minutos; `429 RATE_LIMITED` incluye `Retry-After`. |
+| **Trazabilidad SRS** | RF-01, RNF-05, RNF-06, RNF-07, OTR-05, OTR-06 y OTR-07. |
 
 ### Respuestas HTTP y ejemplos JSON
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
 | **204** | Operación completada sin cuerpo | `(sin cuerpo)` |
-| **422** | Validación de los campos de entrada | `{"error":{"code":"INVALID_RESET_TOKEN","message":"Token de recuperación inválido o vencido","details":[],"request_id":"req_ejemplo"}}` |
+| **422** | Token inválido, vencido o consumido | `{"error":{"code":"INVALID_RESET_TOKEN","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
+| **429** | Límite de solicitudes excedido; incluye `Retry-After` | `{"error":{"code":"RATE_LIMITED","message":"Demasiadas solicitudes","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #07
+## Contrato #07 — Implementado en backend
 
 **Responsable: Belén  |  GET /me**
 
@@ -242,8 +248,8 @@
 | **Cabeceras requeridas** | Accept: application/json; Authorization: Bearer `<access_token>` |
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
-| **Respuesta / esquema** | 200 {data:Profile}. Profile incluye Account, version, updated_at, intervention_level:Level y gamification:ProgressSummary; el progreso es informativo y no concede XP. |
-| **Reglas y validaciones** | Lectura restringida al titular mediante Bearer válido. Sin campos editables, sin operaciones PATCH, sin cursor ni filtros. El nivel de intervención se representa mediante Level. |
+| **Respuesta / esquema** | 200 {data:Profile}. Profile incluye Account, version, updated_at, intervention_level:Level y gamification:ProgressSummary; el progreso es informativo y no concede XP. Envía ETag con la versión del usuario y Cache-Control: no-store. |
+| **Reglas y validaciones** | Lectura restringida al titular mediante Bearer válido. Sin campos editables, cursor ni filtros. El nivel de intervención se representa mediante Level. La racha y el desafío se leen para el día/semana local vigente; los trofeos cuentan solo los desbloqueados. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -254,7 +260,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #08
+## Contrato #08 — Implementado en backend
 
 **Responsable: Belén  |  PATCH /me**
 
@@ -267,10 +273,10 @@
 | **URL completa** | https://[dominio]/api/v1/me |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json; Authorization: Bearer `<access_token>`; If-Match: "`<version>`" |
-| **Cuerpo de solicitud** | {name?:string}, con If-Match. |
+| **Cuerpo de solicitud** | {name:string}, con If-Match. El nombre es obligatorio en este PATCH. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:Profile}. Profile = Account + {version:integer, updated_at:instant, intervention_level:Level, gamification:ProgressSummary}. ProgressSummary = {streak_days:integer, challenge_completed:boolean, trophies_unlocked:integer}. RF-02/RF-37 solo exigen rachas, desafíos y trofeos; no existe xp_total ni adjudicación de XP. El PATCH no modifica progreso, rachas, desafíos ni trofeos. |
-| **Reglas y validaciones** | name de 1 a 100 caracteres tras recortar espacios (D02). PATCH no modifica progreso ni correo; rectificación de correo se tramita por privacidad. Level = SUAVE\|INSISTENCIA\|LIMITACION. |
+| **Reglas y validaciones** | name de 1 a 100 caracteres tras recortar espacios (D02); se rechaza vacío. If-Match es obligatorio y debe ser la versión entre comillas. La actualización compara versión de forma atómica; un ETag desactualizado responde 412 VERSION_CONFLICT. PATCH no modifica progreso ni correo; rectificación de correo se tramita por privacidad. Level = SUAVE\|INSISTENCIA\|LIMITACION. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -283,7 +289,7 @@
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #09
+## Contrato #09 — Implementado en backend
 
 **Responsable: Belén  |  GET /me/settings**
 
@@ -299,7 +305,7 @@
 | **Cuerpo de solicitud** | No aplica. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio ya calculado; se devuelve effective_from:instant cuando haya un cambio pendiente. No se regeneran recompensas al cambiar zona. El cliente debe recibir el mismo horario efectivo. |
+| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; si no existe límite, se usa 00:00. `effective_from` es UTC. El primer acceso a configuración en o después de ese instante aplica el cambio una sola vez, dentro de una transacción. Para una hora DST repetida se elige la primera ocurrencia; una hora inexistente se desplaza por la duración del salto, igual que el día lógico. No se regeneran recompensas al cambiar zona. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -310,7 +316,7 @@
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #10
+## Contrato #10 — Implementado en backend
 
 **Responsable: Belén  |  PATCH /me/settings**
 
@@ -323,10 +329,10 @@
 | **URL completa** | https://[dominio]/api/v1/me/settings |
 | **Parámetros de entrada** | Sin parámetros de ruta; los campos del body figuran abajo. |
 | **Cabeceras requeridas** | Accept: application/json; Content-Type: application/json; Authorization: Bearer `<access_token>`; If-Match: "`<version>`" |
-| **Cuerpo de solicitud** | {intervention_level?:Level, time_zone?:zone}, con If-Match. |
+| **Cuerpo de solicitud** | {intervention_level?:Level, time_zone?:zone}, con al menos un campo no nulo e If-Match. |
 | **Autenticación** | Sí. Authorization: Bearer `<access_token>` del propietario. |
 | **Respuesta / esquema** | 200 {data:UserSettings}. UserSettings = {intervention_level:Level, time_zone:zone, version:integer, updated_at:instant, pending:{time_zone:zone, effective_from:instant}\|null}. |
-| **Reglas y validaciones** | Zona IANA válida. D07: cambios de zona entran en vigor al siguiente reinicio ya calculado; se devuelve effective_from:instant cuando haya un cambio pendiente. No se regeneran recompensas al cambiar zona. El cliente debe recibir el mismo horario efectivo. |
+| **Reglas y validaciones** | `If-Match` obligatorio con versión entre comillas. El nivel cambia inmediatamente. Zona IANA válida: se programa al próximo reinicio calculado con la zona vigente y `limite_diario.hora_reinicio`; sin límite, se usa 00:00. Un cambio pendiente puede reemplazarse o cancelarse enviando la zona actualmente efectiva. Su aplicación diferida es transaccional e incrementa la revisión global de configuración; programarlo no la incrementa. `effective_from` es UTC. Resolución DST: primera ocurrencia para una hora repetida y desplazamiento por la duración del salto para una inexistente, igual que el día lógico. No se regeneran recompensas. El ETag por recurso avanza ante cambios efectivos o del cambio pendiente. |
 | **Trazabilidad SRS** | Trazabilidad: RF-02, RF-03, RF-07, RF-09, RF-10, RF-37, RF-38 y RNF-15. |
 
 ### Respuestas HTTP y ejemplos JSON
@@ -974,7 +980,7 @@ La ficha exige validar el estado y A.4 enumera los estados. La matriz aplicada s
 
 - Cada POSTPONE incrementa el contador una vez y fija `resume_at = occurred_at + 300 s`. Se admiten acciones antes de la reanudación. Las demás acciones de #31 limpian `resume_at` y conservan el contador conforme a A.4. El tercer POSTPONE en estado abierto devuelve POSTPONE_LIMIT_REACHED. Para las demás incompatibilidades se usa INVALID_STATE, como en ruleta.
 - `applied_level` actualiza el nivel efectivamente aplicado si se envía. Al omitirlo se conserva el anterior. El nivel solicitado, las decisiones de recompensa y el balance diario se conservan.
-- La migración 0008 agrega `evento_intervencion` para conservar acción, instante, destino y nivel opcional. El bloqueo transaccional por usuario de #39 y #40 precede a la lectura. El acuse en `operacion_idempotente`, el evento y el cambio de estado se confirman juntos. Para el mismo usuario y UUID se compara el contenido original, incluida la omisión del nivel. El reintento idéntico devuelve DUPLICATE, la recepción original y la intervención actual, incluso tras otra acción. A.4 deja abierta la versión de la intervención en el reintento y se sigue el criterio de #40.
+- La migración 0011 agrega `evento_intervencion` para conservar acción, instante, destino y nivel opcional. El bloqueo transaccional por usuario de #39 y #40 precede a la lectura. El acuse en `operacion_idempotente`, el evento y el cambio de estado se confirman juntos. Para el mismo usuario y UUID se compara el contenido original, incluida la omisión del nivel. El reintento idéntico devuelve DUPLICATE, la recepción original y la intervención actual, incluso tras otra acción. A.4 deja abierta la versión de la intervención en el reintento y se sigue el criterio de #40.
 - LIMIT_APP fija `limited_until` en el final exclusivo del día lógico de `occurred_at` (RF-14, RNF-15), aunque ya haya pasado al sincronizar. Se consideran zona y reinicio guardados y los cambios pendientes vigentes en ese instante (D07). Si se sobrescribió una configuración anterior, su zona o reinicio pueden haberse perdido y el final calculado puede diferir del histórico exigido por RF-14.
 - El backend exige una intervención propia persistida. Quedan pendientes la conciliación de identificadores locales de #25, el resultado de pausa de #38 y el registro de entrega de #54 según A.8. El alcance de #31 termina en la acción del usuario.
 

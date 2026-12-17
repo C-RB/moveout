@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.modules.accounts.api.schemas import ProfileSettingsOut
 from app.modules.contexts.api.schemas import ActiveContextOut, ContextOut
 from app.modules.daily_limit.api.schemas import DailyLimitOut, DayOut, RulesStateOut
 from app.modules.exercises.api.schemas import PreferenceOut
@@ -10,6 +11,7 @@ from app.modules.sync.application.sync_service import Snapshot
 
 
 class SyncStateOut(BaseModel):
+    settings: ProfileSettingsOut
     daily_limit: DailyLimitOut
     contexts: list[ContextOut]
     active_context: ActiveContextOut
@@ -24,6 +26,7 @@ class SyncStateOut(BaseModel):
     def from_snapshot(cls, snapshot: Snapshot) -> "SyncStateOut":
         active = snapshot.active_context
         return cls(
+            settings=ProfileSettingsOut.from_settings(*snapshot.settings),
             daily_limit=DailyLimitOut.from_limit(snapshot.daily_limit),
             contexts=[ContextOut.from_context(context) for context in snapshot.contexts],
             active_context=ActiveContextOut(

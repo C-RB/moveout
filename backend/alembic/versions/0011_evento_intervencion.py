@@ -1,8 +1,8 @@
 """Conserva el evento original de #31 junto al acuse de operacion_idempotente."""
 from alembic import op
 
-revision = "0008"
-down_revision = "0007"
+revision = "0011"
+down_revision = "0010"
 
 
 def upgrade() -> None:

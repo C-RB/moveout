@@ -3,6 +3,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.modules.accounts.application.profile_service import ProfileService
+from app.modules.accounts.domain.entities import PendingTimeZone, UserConfiguration
+from app.modules.accounts.domain.repositories import ConfigurationRepository
 from app.modules.contexts.application.context_service import ContextService
 from app.modules.contexts.domain.entities import ActiveContext, Context
 from app.modules.daily_limit.application.daily_limit_service import DailyLimitService, utc_now
@@ -14,12 +17,14 @@ from app.modules.rules.application.rule_service import RuleService
 from app.modules.rules.domain.entities import Rule
 from app.modules.sync.domain.repositories import ConfigVersionRepository
 from app.shared.pagination import MAX_LIMIT
+from app.shared.errors import ApiError
 
 
 @dataclass(frozen=True)
 class Snapshot:
-    """Instantánea de #28. `settings` se agrega cuando el módulo de cuentas llegue a develop."""
+    """Instantánea coherente de la configuración de #28."""
 
+    settings: tuple[UserConfiguration, PendingTimeZone | None]
     daily_limit: DailyLimit
     contexts: list[Context]
     active_context: ActiveContext
@@ -39,6 +44,8 @@ class SyncService:
         contexts: ContextService,
         preferences: PreferenceService,
         config_versions: ConfigVersionRepository,
+        profile: ProfileService,
+        configurations: ConfigurationRepository,
         begin_snapshot: Callable[[], None],
         now: Callable[[], datetime] = utc_now,
     ):
@@ -48,18 +55,25 @@ class SyncService:
         self._contexts = contexts
         self._preferences = preferences
         self._config_versions = config_versions
+        self._profile = profile
+        self._configurations = configurations
         self._begin_snapshot = begin_snapshot
         self._now = now
 
     def snapshot(self, user_id: uuid.UUID) -> Snapshot:
         # Primero se guardan los cambios que ya debían regir: dentro de la instantánea no se escribe.
         self._daily_limits.get(user_id)
+        self._profile.get_settings(user_id)
 
         # config_version debe identificar exactamente lo que se entrega: todo sale de una misma foto
         # de la base, aunque otra petición guarde un cambio mientras se arma la respuesta.
         self._begin_snapshot()
         now = self._now()
+        settings = self._configurations.get_snapshot(user_id)
+        if settings[0] is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND")
         return Snapshot(
+            settings=(settings[0], settings[1]),
             daily_limit=self._daily_limits.read(user_id),
             contexts=self._all_contexts(user_id),
             active_context=self._contexts.active_context(user_id),
