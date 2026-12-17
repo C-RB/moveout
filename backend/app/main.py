@@ -5,6 +5,7 @@ from app.modules.daily_limit.api.router import router as daily_limit_router
 from app.modules.exercises.api.router import router as exercises_router
 from app.modules.gamification.api.router import router as gamification_router
 from app.modules.health.api import router as health_router
+from app.modules.interventions.api.router import router as interventions_router
 from app.modules.metrics.api.router import router as metrics_router
 from app.modules.pauses.api.router import router as pauses_router
 from app.modules.privacy.api.router import router as privacy_router
@@ -23,6 +24,7 @@ app.include_router(contexts_router, prefix=API_PREFIX)
 app.include_router(daily_limit_router, prefix=API_PREFIX)
 app.include_router(exercises_router, prefix=API_PREFIX)
 app.include_router(gamification_router, prefix=API_PREFIX)
+app.include_router(interventions_router, prefix=API_PREFIX)
 app.include_router(metrics_router, prefix=API_PREFIX)
 app.include_router(pauses_router, prefix=API_PREFIX)
 app.include_router(privacy_router, prefix=API_PREFIX)

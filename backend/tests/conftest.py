@@ -121,10 +121,11 @@ def create_intervention(user_id: uuid.UUID, rule_ids: tuple[uuid.UUID, ...] = ()
     run(
         """INSERT INTO intervencion (intervencion_id, usuario_id, evento_uso_id, por_limite_diario,
                nivel_solicitado, nivel_aplicado)
-           VALUES (:id, :user, :event, false, 'SUAVE', 'SUAVE')""",
+           VALUES (:id, :user, :event, :limite, 'SUAVE', 'SUAVE')""",
         id=intervention_id,
         user=user_id,
         event=event_id,
+        limite=not rule_ids,
     )
     for rule_id in rule_ids:
         run(
