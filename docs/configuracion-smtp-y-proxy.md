@@ -31,7 +31,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8100/health
 ```
 
-Gmail también admite el puerto 465 con TLS implícito. En ese caso usa `SMTP_USE_SSL=true` y `SMTP_STARTTLS=false`. La API rechaza activar ambos modos a la vez. Consulta los [puertos de Gmail](https://developers.google.com/workspace/gmail/imap/imap-smtp).
+Gmail también admite el puerto 465 con TLS implícito. En ese caso usa `SMTP_USE_SSL=true` y `SMTP_STARTTLS=false`. La API rechaza activar ambos modos a la vez y exige uno de ellos cuando se configuran credenciales SMTP. Consulta los [puertos de Gmail](https://developers.google.com/workspace/gmail/imap/imap-smtp).
 
 ### Funcionamiento de la recuperación
 

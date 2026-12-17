@@ -46,6 +46,28 @@ from app.modules.accounts.infrastructure.tokens import JwtAccessTokenIssuer  # n
 from app.shared.config import Settings  # noqa: E402
 
 
+@pytest.mark.parametrize("ssl, starttls", [(True, False), (False, True)])
+def test_autenticacion_smtp_acepta_conexion_cifrada(ssl, starttls):
+    configuracion = Settings(
+        database_url="postgresql+psycopg://test:test@localhost/moveout_test",
+        jwt_secret="secreto-de-prueba-de-al-menos-32-bytes",
+        smtp_username="cuenta@example.com", smtp_password="clave-de-prueba",
+        smtp_use_ssl=ssl, smtp_starttls=starttls,
+    )
+    assert configuracion.smtp_use_ssl == ssl
+    assert configuracion.smtp_starttls == starttls
+
+
+def test_autenticacion_smtp_rechaza_conexion_sin_cifrar():
+    with pytest.raises(ValidationError, match="requiere SSL o STARTTLS"):
+        Settings(
+            database_url="postgresql+psycopg://test:test@localhost/moveout_test",
+            jwt_secret="secreto-de-prueba-de-al-menos-32-bytes",
+            smtp_username="cuenta@example.com", smtp_password="clave-de-prueba",
+            smtp_use_ssl=False, smtp_starttls=False,
+        )
+
+
 def test_politica_de_contrasena_cuenta_puntos_unicode_y_acepta_limites():
     assert len(validar_nueva_contrasena("á" * 15)) == 15
     assert len(validar_nueva_contrasena("a" * 128)) == 128

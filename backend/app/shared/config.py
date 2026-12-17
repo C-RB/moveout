@@ -68,6 +68,8 @@ class Settings(BaseSettings):
             raise ValueError("SMTP_USERNAME y SMTP_PASSWORD deben configurarse juntos")
         if self.smtp_use_ssl and self.smtp_starttls:
             raise ValueError("SMTP_USE_SSL y SMTP_STARTTLS no pueden activarse juntos")
+        if self.smtp_username and not (self.smtp_use_ssl or self.smtp_starttls):
+            raise ValueError("La autenticación SMTP requiere SSL o STARTTLS")
         return self
 
 
