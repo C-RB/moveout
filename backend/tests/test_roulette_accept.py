@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, time, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,9 +8,10 @@ from sqlalchemy import text
 from conftest import app, client_for, create_intervention, create_rule, create_user, run
 from app.modules.roulette.application import spin_service
 from app.shared.database import engine
+from app.shared.logical_day import calcular_dia_logico
 
 OCCURRED_AT = "2026-10-09T15:00:00Z"
-ACTIVITY_VALUE = 6
+ACTIVITY_VALUE, PRIZE_VALUE = 6, 0
 
 
 @pytest.fixture
@@ -144,3 +146,117 @@ def test_aceptar_sin_token_responde_401():
     response = TestClient(app).post(f"/api/v1/roulette/spins/{uuid.uuid4()}/accept", json={})
 
     assert response.status_code == 401
+
+
+# --- Premio de tiempo (TIME_PRIZE) con el cupo diario compartido ---
+
+def today() -> str:
+    # Sin configuración guardada rige America/Santiago con reinicio 00:00.
+    now = datetime.now(timezone.utc)
+    return calcular_dia_logico(now, "America/Santiago", time(0, 0)).logical_day.isoformat()
+
+
+def accept_prize(client: TestClient, user_id: uuid.UUID, draws: list) -> dict:
+    draws.append(PRIZE_VALUE)
+    spin = new_spin(client, create_intervention(user_id))
+    return accept(client, spin["id"]).json()["data"]
+
+
+def test_concede_5_minutos_dentro_del_cupo(client, user_id, draws):
+    draws.append(PRIZE_VALUE)
+    intervention_id = create_intervention(user_id)
+    spin = new_spin(client, intervention_id)
+    event_id = uuid.uuid4()
+
+    response = accept(client, spin["id"], event_id)
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    decision = data["reward_decision"]
+    reward = decision["reward"]
+    assert (decision["granted"], decision["reason"]) == (True, "GRANTED")
+    assert {key: reward[key] for key in ("source", "source_id", "logical_day", "minutes")} == {
+        "source": "RULETA",
+        "source_id": spin["id"],
+        "logical_day": today(),
+        "minutes": 5,
+    }
+    assert data["spin"]["accepted"] is True
+    assert data["intervention"]["state"] == "PRIZE_ACCEPTED"
+    assert data["intervention"]["reward_decisions"] == [decision]
+    assert scalar("SELECT operacion_id FROM recompensa WHERE recompensa_id = :id", id=reward["id"]) == event_id
+
+
+def test_el_tercer_giro_concede_10_minutos_como_una_concesion(client, user_id, draws):
+    intervention_id = create_intervention(user_id)
+    draws.extend([ACTIVITY_VALUE, ACTIVITY_VALUE, PRIZE_VALUE])
+    for _ in range(3):
+        spin = new_spin(client, intervention_id)
+
+    reward = accept(client, spin["id"]).json()["data"]["reward_decision"]["reward"]
+
+    assert (spin["index"], spin["multiplier"], reward["minutes"]) == (3, 2, 10)
+    state = client.get("/api/v1/me/rules-state").json()["data"]
+    assert (state["extra_minutes"], state["extension_count"]) == (10, 1)
+
+
+def test_sin_cupo_responde_daily_cap_y_no_crea_recompensa(client, user_id, draws):
+    run(
+        "INSERT INTO limite_diario (usuario_id, minutos_base, max_extensiones_diarias) VALUES (:user, 60, 0)",
+        user=user_id,
+    )
+    draws.append(PRIZE_VALUE)
+    intervention_id = create_intervention(user_id)
+    spin = new_spin(client, intervention_id)
+
+    response = accept(client, spin["id"])
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    decision = {"granted": False, "reason": "DAILY_CAP", "reward": None}
+    assert data["reward_decision"] == decision
+    assert data["spin"]["accepted"] is False
+    assert data["intervention"]["state"] == "PENDING"
+    assert data["intervention"]["reward_decisions"] == [decision]
+    assert scalar("SELECT count(*) FROM recompensa") == 0
+
+
+def test_ruleta_y_cupo_comparten_el_maximo_diario(client, user_id, draws):
+    first = accept_prize(client, user_id, draws)
+    second = accept_prize(client, user_id, draws)
+
+    third = accept_prize(client, user_id, draws)
+
+    assert [d["reward_decision"]["reason"] for d in (first, second, third)] == ["GRANTED", "GRANTED", "DAILY_CAP"]
+    assert scalar("SELECT count(*) FROM recompensa") == 2
+
+
+def test_un_premio_rechazado_no_se_puede_volver_a_aceptar(client, user_id, draws):
+    run(
+        "INSERT INTO limite_diario (usuario_id, minutos_base, max_extensiones_diarias) VALUES (:user, 60, 0)",
+        user=user_id,
+    )
+    draws.append(PRIZE_VALUE)
+    spin = new_spin(client, create_intervention(user_id))
+    accept(client, spin["id"])
+
+    response = accept(client, spin["id"])
+
+    assert response.status_code == 409
+    assert scalar("SELECT count(*) FROM decision_recompensa") == 1
+
+
+def test_tras_daily_cap_se_puede_volver_a_girar(client, user_id, draws):
+    run(
+        "INSERT INTO limite_diario (usuario_id, minutos_base, max_extensiones_diarias) VALUES (:user, 60, 0)",
+        user=user_id,
+    )
+    intervention_id = create_intervention(user_id)
+    draws.append(PRIZE_VALUE)
+    accept(client, new_spin(client, intervention_id)["id"])
+
+    spin = new_spin(client, intervention_id)
+    data = accept(client, spin["id"]).json()["data"]
+
+    assert (spin["index"], data["intervention"]["state"]) == (2, "PAUSE_ACCEPTED")
+    assert [d["reason"] for d in data["intervention"]["reward_decisions"]] == ["DAILY_CAP", "NOT_ELIGIBLE"]

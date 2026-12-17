@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.modules.daily_limit.application.daily_quota import DailyQuota
 from app.modules.roulette.application.spin_service import SPINNABLE_STATES, utc_now
 from app.modules.roulette.domain.draw import ACTIVITY
 from app.modules.roulette.domain.entities import Intervention, RewardDecision, Spin
@@ -27,11 +28,13 @@ class AcceptanceService:
         self,
         spins: SpinRepository,
         interventions: InterventionRepository,
+        quota: DailyQuota,
         commit: Callable[[], None],
         now: Callable[[], datetime] = utc_now,
     ):
         self._spins = spins
         self._interventions = interventions
+        self._quota = quota
         self._commit = commit
         self._now = now
 
@@ -42,15 +45,15 @@ class AcceptanceService:
             raise ApiError(404, "RESOURCE_NOT_FOUND")
         self._require_acceptable(spin)
 
-        if spin.draw.outcome != ACTIVITY:
-            # TIME_PRIZE necesita el cupo diario compartido: se habilita en el siguiente paso.
-            raise ApiError(409, "INVALID_STATE")
-        decision = ACTIVITY_DECISION
-        self._spins.mark_accepted(spin.id)
-        # Luego el cliente crea la pausa con POST /pauses y este spin_id.
-        self._interventions.set_state(spin.intervention_id, "PAUSE_ACCEPTED")
-        self._interventions.add_decision(user_id, spin.intervention_id, spin.id, decision)
         received_at = self._now()
+        if spin.draw.outcome == ACTIVITY:
+            decision = ACTIVITY_DECISION
+            self._spins.mark_accepted(spin.id)
+            # Luego el cliente crea la pausa con POST /pauses y este spin_id.
+            self._interventions.set_state(spin.intervention_id, "PAUSE_ACCEPTED")
+        else:
+            decision = self._decide_prize(user_id, spin, event_id, received_at)
+        self._interventions.add_decision(user_id, spin.intervention_id, spin.id, decision)
         self._commit()
 
         return Acceptance(
@@ -60,9 +63,28 @@ class AcceptanceService:
             intervention=self._interventions.get(spin.intervention_id),
         )
 
+    def _decide_prize(
+        self, user_id: uuid.UUID, spin: Spin, event_id: uuid.UUID, now: datetime
+    ) -> RewardDecision:
+        """Ruleta y pausas comparten el máximo diario; el bloqueo del usuario evita pasarse."""
+        quota = self._quota.today(user_id, now)
+        if quota.balance.extensions_left == 0:
+            # Sin cupo no se concede nada, pero la persona aún puede elegir una pausa.
+            return RewardDecision(reason="DAILY_CAP", reward=None)
+        reward = self._interventions.add_reward(
+            user_id, spin.id, event_id, quota.day.logical_day, spin.draw.minutes
+        )
+        self._spins.mark_accepted(spin.id)
+        self._interventions.set_state(spin.intervention_id, "PRIZE_ACCEPTED")
+        return RewardDecision(reason="GRANTED", reward=reward)
+
     def _require_acceptable(self, spin: Spin) -> None:
-        """Solo el último giro, no descartado ni aceptado, de una intervención todavía abierta."""
+        """Solo el último giro, sin decisión previa ni descartado, de una intervención todavía abierta.
+
+        Un premio rechazado por DAILY_CAP no queda aceptado, pero ya tiene su decisión.
+        """
         intervention = self._interventions.get(spin.intervention_id)
         latest = self._spins.latest_id(spin.intervention_id) == spin.id
-        if spin.discarded or spin.accepted or not latest or intervention.state not in SPINNABLE_STATES:
+        decided = spin.accepted or self._interventions.has_decision(spin.id)
+        if spin.discarded or decided or not latest or intervention.state not in SPINNABLE_STATES:
             raise ApiError(409, "INVALID_STATE")

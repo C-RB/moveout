@@ -1,9 +1,9 @@
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
-from app.modules.roulette.domain.entities import Intervention, RewardDecision, Spin
+from app.modules.roulette.domain.entities import Intervention, Reward, RewardDecision, Spin
 
 
 @dataclass(frozen=True)
@@ -49,6 +49,13 @@ class InterventionRepository(Protocol):
     def get(self, intervention_id: uuid.UUID) -> Intervention: ...
 
     def set_state(self, intervention_id: uuid.UUID, state: str) -> None: ...
+
+    def has_decision(self, spin_id: uuid.UUID) -> bool: ...
+
+    def add_reward(
+        self, user_id: uuid.UUID, spin_id: uuid.UUID, operation_id: uuid.UUID, logical_day: date, minutes: int
+    ) -> Reward:
+        """Concede los minutos del premio; recompensa.giro_ruleta_id es UNIQUE: un giro, un premio."""
 
     def add_decision(
         self, user_id: uuid.UUID, intervention_id: uuid.UUID, spin_id: uuid.UUID, decision: RewardDecision
