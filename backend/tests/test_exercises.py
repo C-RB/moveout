@@ -1,5 +1,7 @@
 import uuid
 
+from sqlalchemy import text
+
 from conftest import client_for, create_context, create_exercise, create_user, run
 from app.modules.exercises.api.dependencies import get_catalog_service, get_preference_service
 from app.shared.database import SessionLocal
@@ -127,6 +129,35 @@ def test_guarda_y_actualiza_la_preferencia(client, user_id):
     assert updated.json()["data"]["version"] == 2
     assert updated.json()["data"]["allowed_context_ids"] == []
     assert updated.headers["ETag"] == '"2"'
+
+
+def version_de_configuracion(user_id) -> int:
+    with SessionLocal() as session:
+        return session.scalar(
+            text("SELECT version_configuracion FROM version_configuracion_usuario WHERE usuario_id = :id"),
+            {"id": user_id},
+        )
+
+
+def test_guardar_una_preferencia_sube_la_version_de_configuracion(client, user_id):
+    exercise_id = create_exercise("Cuello")
+
+    put(client, exercise_id, 0, body())
+    primera = version_de_configuracion(user_id)
+    put(client, exercise_id, 1, body(sets=3))
+
+    assert version_de_configuracion(user_id) == primera + 1
+
+
+def test_una_preferencia_rechazada_no_sube_la_version_de_configuracion(client, user_id):
+    exercise_id = create_exercise("Cuello")
+    put(client, exercise_id, 0, body())
+    antes = version_de_configuracion(user_id)
+
+    desactualizada = put(client, exercise_id, 0, body(sets=3))
+
+    assert desactualizada.status_code == 412
+    assert version_de_configuracion(user_id) == antes
 
 
 def test_version_antigua_responde_412_y_no_cambia_nada(client):

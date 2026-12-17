@@ -48,3 +48,6 @@ class PreferenceRepository(Protocol):
         expected_version: int,
     ) -> bool:
         """False si la versión ya cambió."""
+
+    def incrementar_configuracion(self, user_id: uuid.UUID) -> None:
+        """Sube la versión de configuración que el cliente compara al sincronizar."""
