@@ -25,12 +25,14 @@ class DailyLimitService:
         self._now = now
 
     def get(self, user_id: uuid.UUID) -> DailyLimit:
-        limit = self._limits.get(user_id)
-        if limit is None:
-            return default_daily_limit()
+        limit = self.read(user_id)
         if limit.pending is not None and limit.pending.effective_from <= self._now():
             limit = self._apply_due_pending(user_id)
         return limit
+
+    def read(self, user_id: uuid.UUID) -> DailyLimit:
+        """El límite tal como está guardado, sin aplicar pendientes: no escribe ni commitea."""
+        return self._limits.get(user_id) or default_daily_limit()
 
     def update(self, user_id: uuid.UUID, values: DailyLimitValues, expected_version: int) -> DailyLimit:
         self._limits.lock_user(user_id)

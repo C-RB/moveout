@@ -1,4 +1,5 @@
 from fastapi import Depends
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.contexts.api.dependencies import get_context_service
@@ -10,6 +11,13 @@ from app.modules.sync.infrastructure.config_version_repository import SqlConfigV
 from app.shared.database import get_session
 
 
+def begin_snapshot(session: Session) -> None:
+    """Cierra lo leído hasta ahora y abre una transacción REPEATABLE READ de solo lectura."""
+    session.commit()
+    session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+    session.execute(text("SET TRANSACTION READ ONLY"))
+
+
 def get_sync_service(session: Session = Depends(get_session)) -> SyncService:
     # Todos los servicios comparten la misma sesión.
     return SyncService(
@@ -19,4 +27,5 @@ def get_sync_service(session: Session = Depends(get_session)) -> SyncService:
         get_context_service(session),
         get_preference_service(session, get_catalog_service(session)),
         SqlConfigVersionRepository(session),
+        lambda: begin_snapshot(session),
     )

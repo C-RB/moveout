@@ -39,6 +39,7 @@ class SyncService:
         contexts: ContextService,
         preferences: PreferenceService,
         config_versions: ConfigVersionRepository,
+        begin_snapshot: Callable[[], None],
         now: Callable[[], datetime] = utc_now,
     ):
         self._daily_limits = daily_limits
@@ -47,18 +48,26 @@ class SyncService:
         self._contexts = contexts
         self._preferences = preferences
         self._config_versions = config_versions
+        self._begin_snapshot = begin_snapshot
         self._now = now
 
     def snapshot(self, user_id: uuid.UUID) -> Snapshot:
+        # Primero se guardan los cambios que ya debían regir: dentro de la instantánea no se escribe.
+        self._daily_limits.get(user_id)
+
+        # config_version debe identificar exactamente lo que se entrega: todo sale de una misma foto
+        # de la base, aunque otra petición guarde un cambio mientras se arma la respuesta.
+        self._begin_snapshot()
+        now = self._now()
         return Snapshot(
-            daily_limit=self._daily_limits.get(user_id),
+            daily_limit=self._daily_limits.read(user_id),
             contexts=self._all_contexts(user_id),
             active_context=self._contexts.active_context(user_id),
             rules=self._all_rules(user_id),
-            rules_state=self._rules_state.get(user_id),
+            rules_state=self._rules_state.read(user_id, now),
             exercise_preferences=self._preferences.list_saved(user_id),
             config_version=self._config_versions.current(user_id),
-            server_time=self._now(),
+            server_time=now,
         )
 
     def _all_rules(self, user_id: uuid.UUID) -> list[Rule]:

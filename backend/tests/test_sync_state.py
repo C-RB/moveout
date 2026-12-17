@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 
 from conftest import app, create_context, create_exercise, create_rule, create_user, run
+from app.modules.contexts.application.context_service import ContextService
 
 URL = "/api/v1/me/sync-state"
 
@@ -92,3 +93,40 @@ def test_no_mezcla_la_configuracion_de_otra_persona(client, user_id):
 
 def test_sin_token_responde_401():
     assert TestClient(app).get(URL).status_code == 401
+
+
+def test_la_instantanea_no_ve_cambios_guardados_mientras_se_arma(client, user_id, monkeypatch):
+    create_rule(user_id)
+    original = ContextService.active_context
+
+    def otra_peticion_guarda_un_cambio(self, user):
+        # Se lee después de los contextos y antes de las reglas y config_version.
+        create_rule(user_id)
+        run("SELECT incrementar_configuracion(:user)", user=user_id)
+        return original(self, user)
+
+    monkeypatch.setattr(ContextService, "active_context", otra_peticion_guarda_un_cambio)
+
+    data = client.get(URL).json()["data"]
+
+    assert (len(data["rules"]), data["config_version"]) == (1, 1)
+    monkeypatch.undo()
+    after = client.get(URL).json()["data"]
+    assert (len(after["rules"]), after["config_version"]) == (2, 2)
+
+
+def test_aplica_el_limite_pendiente_vencido_antes_de_la_instantanea(client, user_id):
+    run("INSERT INTO limite_diario (usuario_id, minutos_base) VALUES (:user, 60)", user=user_id)
+    run(
+        """INSERT INTO limite_diario_pendiente (usuario_id, minutos_base, hora_reinicio,
+               extensiones_habilitadas, max_extensiones_diarias, vigente_desde)
+           VALUES (:user, 90, '00:00', true, 2, now() - interval '1 minute')""",
+        user=user_id,
+    )
+
+    data = client.get(URL).json()["data"]
+
+    # La instantánea ya incluye el cambio y la revisión que lo identifica.
+    assert (data["daily_limit"]["base_minutes"], data["daily_limit"]["pending"]) == (90, None)
+    assert data["rules_state"]["base_minutes"] == 90
+    assert data["config_version"] == 2
