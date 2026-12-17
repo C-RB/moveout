@@ -7,6 +7,18 @@ InterventionState = Literal[
     "PENDING", "POSTPONED", "PAUSE_ACCEPTED", "PAUSE_COMPLETED",
     "IGNORED", "CANCELLED", "LIMITED", "PRIZE_ACCEPTED",
 ]
+InterventionAction = Literal["ACCEPT_PAUSE", "POSTPONE", "IGNORE", "CANCEL", "LIMIT_APP"]
+Level = Literal["SUAVE", "INSISTENCIA", "LIMITACION"]
+
+
+@dataclass(frozen=True)
+class InterventionEvent:
+    user_id: uuid.UUID
+    intervention_id: uuid.UUID
+    event_id: uuid.UUID
+    occurred_at: datetime
+    action: InterventionAction
+    applied_level: Level | None = None
 
 
 @dataclass(frozen=True)

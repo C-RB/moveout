@@ -1,11 +1,32 @@
+import re
 import uuid
 from datetime import UTC, date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict, with_config
+from typing_extensions import NotRequired, TypedDict
 
-from app.modules.interventions.domain.entities import Intervention, InterventionState, Reward, RewardDecision
-from app.shared.schemas import PaginationOut
+from app.modules.interventions.domain.entities import (
+    Intervention, InterventionAction, InterventionState, Level, Reward, RewardDecision,
+)
+from app.shared.schemas import AckOut, InstantEstricto, PaginationOut
+
+
+def _validar_uuid(valor: object) -> str:
+    if not isinstance(valor, str) or not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", valor):
+        raise ValueError("El UUID debe tener formato 8-4-4-4-12")
+    return valor
+
+
+UUIDContrato = Annotated[uuid.UUID, BeforeValidator(_validar_uuid)]
+
+
+@with_config(ConfigDict(extra="forbid"))
+class InterventionEventIn(TypedDict):
+    event_id: UUIDContrato
+    occurred_at: InstantEstricto
+    action: InterventionAction
+    applied_level: NotRequired[Level]
 
 
 class RewardOut(BaseModel):
@@ -75,6 +96,15 @@ class InterventionOut(BaseModel):
 
 class InterventionResponse(BaseModel):
     data: InterventionOut
+
+
+class InterventionEventOut(BaseModel):
+    ack: AckOut
+    intervention: InterventionOut
+
+
+class InterventionEventResponse(BaseModel):
+    data: InterventionEventOut
 
 
 class InterventionListOut(BaseModel):
