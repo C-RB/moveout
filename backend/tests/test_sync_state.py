@@ -1,0 +1,94 @@
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+
+from conftest import app, create_context, create_exercise, create_rule, create_user, run
+
+URL = "/api/v1/me/sync-state"
+
+
+def test_sin_datos_entrega_una_instantanea_con_valores_por_defecto(client, user_id):
+    before = datetime.now(timezone.utc)
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    # settings llega cuando el módulo de cuentas esté en develop.
+    assert set(data) == {
+        "daily_limit", "contexts", "active_context", "rules", "rules_state",
+        "exercise_preferences", "config_version", "server_time", "day",
+    }
+    assert (data["daily_limit"]["version"], data["daily_limit"]["app_packages"]) == (0, [])
+    assert (data["contexts"], data["rules"], data["exercise_preferences"]) == ([], [], [])
+    assert data["active_context"] == {"context_id": None, "source": None, "occurred_at": None}
+    assert data["config_version"] == 1
+    server_time = datetime.fromisoformat(data["server_time"].replace("Z", "+00:00"))
+    assert before - timedelta(seconds=1) <= server_time <= datetime.now(timezone.utc)
+    assert data["day"] == data["rules_state"]["day"]
+
+
+def test_reune_la_configuracion_de_cada_modulo(client, user_id):
+    run(
+        "INSERT INTO limite_diario (usuario_id, minutos_base) VALUES (:user, 45)", user=user_id
+    )
+    context_id = create_context(user_id)
+    enabled = create_rule(user_id)
+    disabled = create_rule(user_id, enabled=False)
+    create_rule(user_id, deleted=True)
+    exercise_id = create_exercise("Cuello")
+    client.put(
+        f"/api/v1/me/exercise-preferences/{exercise_id}",
+        json={"sets": 2, "active_seconds": None, "rest_seconds": 10, "allowed_context_ids": [], "excluded": False},
+        headers={"If-Match": '"0"'},
+    )
+
+    data = client.get(URL).json()["data"]
+
+    assert data["daily_limit"]["base_minutes"] == 45
+    assert [context["id"] for context in data["contexts"]] == [str(context_id)]
+    # rules trae toda la configuración; rules_state, solo lo que se evalúa hoy.
+    assert {rule["id"] for rule in data["rules"]} == {str(enabled), str(disabled)}
+    assert [rule["id"] for rule in data["rules_state"]["rules"]] == [str(enabled)]
+    assert data["rules_state"]["base_minutes"] == 45
+    assert [(p["exercise_id"], p["sets"], p["version"]) for p in data["exercise_preferences"]] == [
+        (str(exercise_id), 2, 1)
+    ]
+
+
+def test_config_version_refleja_los_cambios_de_configuracion(client, user_id):
+    first = client.get(URL).json()["data"]["config_version"]
+    client.post(
+        "/api/v1/rules",
+        json={
+            "operation_id": str(uuid.uuid4()), "type": "LONG_SESSION", "app_packages": ["com.app.ejemplo"],
+            "enabled": True, "max_minutes": 30, "rest_minutes": 5,
+        },
+    )
+
+    data = client.get(URL).json()["data"]
+
+    assert data["config_version"] == first + 1
+    assert len(data["rules"]) == 1
+
+
+def test_incluye_todas_las_reglas_aunque_pasen_de_una_pagina(client, user_id):
+    for _ in range(101):
+        create_rule(user_id)
+
+    assert len(client.get(URL).json()["data"]["rules"]) == 101
+
+
+def test_no_mezcla_la_configuracion_de_otra_persona(client, user_id):
+    other = create_user()
+    create_rule(other)
+    create_context(other)
+
+    data = client.get(URL).json()["data"]
+
+    assert (data["rules"], data["contexts"]) == ([], [])
+
+
+def test_sin_token_responde_401():
+    assert TestClient(app).get(URL).status_code == 401
