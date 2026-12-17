@@ -58,7 +58,6 @@
 | #54 | **POST** | /interventions/{id}/delivery-events | Camilo |
 | #55 | **GET** | /pauses | Camilo |
 
-**Estado de implementación backend de Belén:** los contratos #01–#10 están implementados. El OpenAPI de endpoints de Belén refleja las rutas presentes en el código.
 
 ## Contrato #01 — Implementado en backend
 
