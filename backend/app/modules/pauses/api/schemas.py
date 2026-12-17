@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_serializer, model_validator
 
 from app.modules.interventions.api.schemas import RewardDecisionOut
 from app.modules.pauses.application.servicio_resultados import RespuestaResultado
@@ -45,13 +45,13 @@ class PauseIn(BaseModel):
         sources = [self.pause_type, self.exercise_id, self.spin_id]
         if sum(source is not None for source in sources) != 1:
             raise ValueError("send exactly one of pause_type, exercise_id or spin_id")
-        # La ruleta aún no existe.
-        if self.spin_id is not None:
-            raise ValueError("spin_id is not supported yet")
+        # El giro pertenece a una intervención y la pausa debe nombrarla.
+        if self.spin_id is not None and self.intervention_id is None:
+            raise ValueError("spin_id requires intervention_id")
         return self
 
     def to_request(self, user_id: uuid.UUID) -> PauseRequest:
-        return PauseRequest(user_id=user_id, **self.model_dump(exclude={"spin_id"}))
+        return PauseRequest(user_id=user_id, **self.model_dump())
 
 
 class EffectiveConfigurationOut(BaseModel):
@@ -63,11 +63,20 @@ class EffectiveConfigurationOut(BaseModel):
 
 
 class PauseOut(BaseModel):
+    @model_serializer(mode="wrap")
+    def omitir_giro_ausente(self, serializar):
+        # spin_id es opcional en el contrato: sin giro no aparece, ni siquiera como null.
+        datos = serializar(self)
+        if datos.get("spin_id") is None:
+            datos.pop("spin_id", None)
+        return datos
+
     id: uuid.UUID
     local_pause_id: uuid.UUID
     intervention_id: uuid.UUID | None
     origin: str
     exercise_id: uuid.UUID
+    spin_id: uuid.UUID | None
     pause_type: str
     context_id: uuid.UUID | None
     state: str
@@ -84,6 +93,7 @@ class PauseOut(BaseModel):
             intervention_id=pause.intervention_id,
             origin=pause.origin,
             exercise_id=pause.exercise_id,
+            spin_id=pause.spin_id,
             pause_type=pause.pause_type,
             context_id=pause.context_id,
             state=pause.state,

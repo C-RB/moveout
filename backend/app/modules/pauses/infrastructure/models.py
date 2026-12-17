@@ -15,6 +15,7 @@ class PauseRow(Base):
     pausa_local_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     intervencion_id: Mapped[uuid.UUID | None]
+    giro_ruleta_id: Mapped[uuid.UUID | None]
     contexto_id: Mapped[uuid.UUID | None]
     origen: Mapped[str]
     tipo_pausa: Mapped[str]
