@@ -12,11 +12,13 @@ from app.modules.roulette.infrastructure.models import SpinRow
 from app.shared.database import bloquear_usuario
 
 
-OPERATION_TYPE = "ROULETTE_SPIN"
+SPIN_OPERATION = "ROULETTE_SPIN"
+ACCEPT_OPERATION = "ROULETTE_ACCEPT"
 
 
-def _huella(intervention_id: uuid.UUID, occurred_at: datetime) -> bytes:
-    return hashlib.sha256(f"{intervention_id}|{occurred_at.isoformat()}".encode()).digest()
+def _huella(target_id: uuid.UUID, occurred_at: datetime) -> bytes:
+    """Identifica la petición: a qué intervención (giro) o giro (aceptación) apunta y cuándo ocurrió."""
+    return hashlib.sha256(f"{target_id}|{occurred_at.isoformat()}".encode()).digest()
 
 
 def _to_entity(row: SpinRow) -> Spin:
@@ -73,6 +75,23 @@ class SqlSpinRepository:
     def find_previous(
         self, user_id: uuid.UUID, event_id: uuid.UUID, intervention_id: uuid.UUID, occurred_at: datetime
     ) -> PreviousSpin | None:
+        return self._find_operation(user_id, event_id, SPIN_OPERATION, _huella(intervention_id, occurred_at))
+
+    def find_previous_acceptance(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, spin_id: uuid.UUID, occurred_at: datetime
+    ) -> PreviousSpin | None:
+        return self._find_operation(user_id, event_id, ACCEPT_OPERATION, _huella(spin_id, occurred_at))
+
+    def record_acceptance(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, spin_id: uuid.UUID, occurred_at: datetime, received_at: datetime
+    ) -> None:
+        self._record_operation(
+            user_id, event_id, ACCEPT_OPERATION, spin_id, _huella(spin_id, occurred_at), received_at
+        )
+
+    def _find_operation(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, operation_type: str, huella: bytes
+    ) -> PreviousSpin | None:
         row = self._session.execute(
             text(
                 """SELECT tipo_operacion, recurso_id, huella, fecha_creacion FROM operacion_idempotente
@@ -82,10 +101,35 @@ class SqlSpinRepository:
         ).mappings().first()
         if row is None:
             return None
-        same_request = row["tipo_operacion"] == OPERATION_TYPE and bytes(row["huella"]) == _huella(
-            intervention_id, occurred_at
-        )
+        # El mismo event_id usado para otra operación (u otra petición) es un conflicto, no un reintento.
+        same_request = row["tipo_operacion"] == operation_type and bytes(row["huella"]) == huella
         return PreviousSpin(row["recurso_id"], row["fecha_creacion"], same_request)
+
+    def _record_operation(
+        self,
+        user_id: uuid.UUID,
+        event_id: uuid.UUID,
+        operation_type: str,
+        spin_id: uuid.UUID,
+        huella: bytes,
+        received_at: datetime,
+    ) -> None:
+        # received_at del ack repetido debe ser el de la petición original.
+        self._session.execute(
+            text(
+                """INSERT INTO operacion_idempotente
+                       (usuario_id, operacion_id, tipo_operacion, recurso_id, huella, fecha_creacion)
+                   VALUES (:usuario, :operacion, :tipo, :giro, :huella, :recibido)"""
+            ),
+            {
+                "usuario": user_id,
+                "operacion": event_id,
+                "tipo": operation_type,
+                "giro": spin_id,
+                "huella": huella,
+                "recibido": received_at,
+            },
+        )
 
     def get(self, spin_id: uuid.UUID) -> Spin:
         return _to_entity(self._session.get(SpinRow, spin_id, populate_existing=True))
@@ -107,21 +151,13 @@ class SqlSpinRepository:
                 descartado=spin.discarded,
             )
         )
-        # received_at del ack repetido debe ser el del giro original.
-        self._session.execute(
-            text(
-                """INSERT INTO operacion_idempotente
-                       (usuario_id, operacion_id, tipo_operacion, recurso_id, huella, fecha_creacion)
-                   VALUES (:usuario, :operacion, :tipo, :giro, :huella, :recibido)"""
-            ),
-            {
-                "usuario": user_id,
-                "operacion": event_id,
-                "tipo": OPERATION_TYPE,
-                "giro": spin.id,
-                "huella": _huella(spin.intervention_id, spin.occurred_at),
-                "recibido": spin.validated_at,
-            },
+        self._record_operation(
+            user_id,
+            event_id,
+            SPIN_OPERATION,
+            spin.id,
+            _huella(spin.intervention_id, spin.occurred_at),
+            spin.validated_at,
         )
 
     def find_owned(self, user_id: uuid.UUID, spin_id: uuid.UUID) -> Spin | None:

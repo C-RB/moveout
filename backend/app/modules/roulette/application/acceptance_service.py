@@ -38,8 +38,23 @@ class AcceptanceService:
         self._commit = commit
         self._now = now
 
-    def accept(self, user_id: uuid.UUID, spin_id: uuid.UUID, event_id: uuid.UUID) -> Acceptance:
+    def accept(
+        self, user_id: uuid.UUID, spin_id: uuid.UUID, event_id: uuid.UUID, occurred_at: datetime
+    ) -> Acceptance:
+        # El bloqueo también cubre la concurrencia sobre el mismo giro: no se duplican minutos.
         self._spins.lock_user(user_id)
+
+        # Un reintento devuelve la decisión original, aunque el cupo o la intervención hayan cambiado.
+        previous = self._spins.find_previous_acceptance(user_id, event_id, spin_id, occurred_at)
+        if previous is not None:
+            if not previous.same_request:
+                raise ApiError(409, "IDEMPOTENCY_CONFLICT")
+            return self._acceptance(
+                Acknowledgement(event_id, "DUPLICATE", previous.received_at),
+                previous.spin_id,
+                self._interventions.decision_for(previous.spin_id),
+            )
+
         spin = self._spins.find_owned(user_id, spin_id)
         if spin is None:
             raise ApiError(404, "RESOURCE_NOT_FOUND")
@@ -54,11 +69,15 @@ class AcceptanceService:
         else:
             decision = self._decide_prize(user_id, spin, event_id, received_at)
         self._interventions.add_decision(user_id, spin.intervention_id, spin.id, decision)
+        self._spins.record_acceptance(user_id, event_id, spin.id, occurred_at, received_at)
         self._commit()
+        return self._acceptance(Acknowledgement(event_id, "ACCEPTED", received_at), spin.id, decision)
 
+    def _acceptance(self, ack: Acknowledgement, spin_id: uuid.UUID, decision: RewardDecision) -> Acceptance:
+        spin = self._spins.get(spin_id)
         return Acceptance(
-            ack=Acknowledgement(event_id, "ACCEPTED", received_at),
-            spin=self._spins.get(spin.id),
+            ack=ack,
+            spin=spin,
             decision=decision,
             intervention=self._interventions.get(spin.intervention_id),
         )

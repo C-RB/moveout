@@ -8,11 +8,11 @@ from app.modules.roulette.domain.entities import Intervention, Reward, RewardDec
 
 @dataclass(frozen=True)
 class PreviousSpin:
-    """Giro que ya se creó con el mismo event_id."""
+    """Giro o aceptación que ya se registró con el mismo event_id."""
 
     spin_id: uuid.UUID
     received_at: datetime
-    same_request: bool  # misma intervención y mismo occurred_at
+    same_request: bool  # misma operación, mismo destino y mismo occurred_at
 
 
 class SpinRepository(Protocol):
@@ -37,6 +37,14 @@ class SpinRepository(Protocol):
     def add(self, spin: Spin, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         """Guarda el giro y su event_id en la misma transacción."""
 
+    def find_previous_acceptance(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, spin_id: uuid.UUID, occurred_at: datetime
+    ) -> PreviousSpin | None: ...
+
+    def record_acceptance(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, spin_id: uuid.UUID, occurred_at: datetime, received_at: datetime
+    ) -> None: ...
+
     def find_owned(self, user_id: uuid.UUID, spin_id: uuid.UUID) -> Spin | None:
         """El giro, o None si no existe o su intervención es de otra persona."""
 
@@ -51,6 +59,9 @@ class InterventionRepository(Protocol):
     def set_state(self, intervention_id: uuid.UUID, state: str) -> None: ...
 
     def has_decision(self, spin_id: uuid.UUID) -> bool: ...
+
+    def decision_for(self, spin_id: uuid.UUID) -> RewardDecision:
+        """La decisión que se tomó al aceptar el giro."""
 
     def add_reward(
         self, user_id: uuid.UUID, spin_id: uuid.UUID, operation_id: uuid.UUID, logical_day: date, minutes: int

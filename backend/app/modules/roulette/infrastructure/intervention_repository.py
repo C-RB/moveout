@@ -77,6 +77,19 @@ class SqlInterventionRepository:
             {"estado": state, "intervencion": intervention_id},
         )
 
+    def decision_for(self, spin_id: uuid.UUID) -> RewardDecision:
+        row = self._session.execute(
+            text(
+                """SELECT d.motivo, d.giro_ruleta_id, d.pausa_id, d.recompensa_id,
+                          r.origen_recompensa, r.dia_logico, r.minutos, r.fecha_otorgamiento
+                     FROM decision_recompensa d
+                     LEFT JOIN recompensa r ON r.recompensa_id = d.recompensa_id
+                    WHERE d.giro_ruleta_id = :giro"""
+            ),
+            {"giro": spin_id},
+        ).mappings().one()
+        return _decision(row)
+
     def has_decision(self, spin_id: uuid.UUID) -> bool:
         return self._session.scalar(
             text("SELECT EXISTS (SELECT 1 FROM decision_recompensa WHERE giro_ruleta_id = :giro)"),

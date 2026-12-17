@@ -1,4 +1,5 @@
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timezone
 
 import pytest
@@ -260,3 +261,105 @@ def test_tras_daily_cap_se_puede_volver_a_girar(client, user_id, draws):
 
     assert (spin["index"], data["intervention"]["state"]) == (2, "PAUSE_ACCEPTED")
     assert [d["reason"] for d in data["intervention"]["reward_decisions"]] == ["DAILY_CAP", "NOT_ELIGIBLE"]
+
+
+# --- Idempotencia y concurrencia ---
+
+def test_un_reintento_de_actividad_devuelve_la_decision_original(client, user_id, draws):
+    spin = new_spin(client, create_intervention(user_id))
+    event_id = uuid.uuid4()
+    first = accept(client, spin["id"], event_id).json()["data"]
+
+    response = accept(client, spin["id"], event_id)
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["ack"] == {**first["ack"], "status": "DUPLICATE"}
+    assert {key: data[key] for key in ("spin", "reward_decision", "intervention")} == {
+        key: first[key] for key in ("spin", "reward_decision", "intervention")
+    }
+    assert scalar("SELECT count(*) FROM decision_recompensa") == 1
+
+
+def test_un_reintento_de_premio_no_duplica_minutos(client, user_id, draws):
+    draws.append(PRIZE_VALUE)
+    spin = new_spin(client, create_intervention(user_id))
+    event_id = uuid.uuid4()
+    first = accept(client, spin["id"], event_id).json()["data"]
+    # Otro premio agota el cupo: el reintento igual devuelve la concesión original.
+    accept_prize(client, user_id, draws)
+
+    data = accept(client, spin["id"], event_id).json()["data"]
+
+    assert data["reward_decision"] == first["reward_decision"]
+    assert data["reward_decision"]["granted"] is True
+    assert scalar("SELECT count(*) FROM recompensa WHERE giro_ruleta_id = :id", id=spin["id"]) == 1
+    assert client.get("/api/v1/me/rules-state").json()["data"]["extra_minutes"] == 10
+
+
+def test_un_reintento_de_daily_cap_devuelve_la_decision_original(client, user_id, draws):
+    run(
+        "INSERT INTO limite_diario (usuario_id, minutos_base, max_extensiones_diarias) VALUES (:user, 60, 0)",
+        user=user_id,
+    )
+    draws.append(PRIZE_VALUE)
+    spin = new_spin(client, create_intervention(user_id))
+    event_id = uuid.uuid4()
+    accept(client, spin["id"], event_id)
+    run("UPDATE limite_diario SET max_extensiones_diarias = 5 WHERE usuario_id = :user", user=user_id)
+
+    data = accept(client, spin["id"], event_id).json()["data"]
+
+    assert data["ack"]["status"] == "DUPLICATE"
+    assert data["reward_decision"] == {"granted": False, "reason": "DAILY_CAP", "reward": None}
+    assert scalar("SELECT count(*) FROM recompensa") == 0
+
+
+def test_reusar_el_event_id_con_otro_giro_responde_409(client, user_id, draws):
+    event_id = uuid.uuid4()
+    accept(client, new_spin(client, create_intervention(user_id))["id"], event_id)
+    other = new_spin(client, create_intervention(user_id))
+
+    response = accept(client, other["id"], event_id)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+def test_reusar_el_event_id_con_otro_occurred_at_responde_409(client, user_id, draws):
+    spin = new_spin(client, create_intervention(user_id))
+    event_id = uuid.uuid4()
+    accept(client, spin["id"], event_id)
+
+    response = client.post(
+        f"/api/v1/roulette/spins/{spin['id']}/accept",
+        json={"event_id": str(event_id), "occurred_at": "2026-10-09T16:00:00Z"},
+    )
+
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+def test_el_event_id_del_giro_no_sirve_para_aceptar(client, user_id, draws):
+    event_id = uuid.uuid4()
+    response = client.post(
+        f"/api/v1/interventions/{create_intervention(user_id)}/roulette/spins",
+        json={"event_id": str(event_id), "occurred_at": OCCURRED_AT},
+    )
+
+    response = accept(client, response.json()["data"]["spin"]["id"], event_id)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert scalar("SELECT count(*) FROM decision_recompensa") == 0
+
+
+def test_dos_aceptaciones_simultaneas_conceden_una_sola_vez(user_id, draws):
+    draws.append(PRIZE_VALUE)
+    spin = new_spin(client_for(user_id), create_intervention(user_id))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: accept(client_for(user_id), spin["id"]), range(2)))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    assert scalar("SELECT count(*) FROM recompensa") == 1
+    assert scalar("SELECT count(*) FROM decision_recompensa") == 1

@@ -32,4 +32,4 @@ def accept_spin(
     user_id: uuid.UUID = Depends(current_user_id),
     service: AcceptanceService = Depends(get_acceptance_service),
 ):
-    return AcceptanceResponse.build(service.accept(user_id, spin_id, body.event_id))
+    return AcceptanceResponse.build(service.accept(user_id, spin_id, body.event_id, body.occurred_at))
