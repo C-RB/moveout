@@ -825,7 +825,7 @@ Ejemplo de HTTP 200 sin recurso definitivo y con un conflicto individual en el m
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |
 | **500** | Fallo interno inesperado | `{"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor","details":[],"request_id":"req_ejemplo"}}` |
 
-## Contrato #27
+## Contrato #27 — Implementado en backend
 
 **Responsable: Andrés  |  GET /usage/weekly-averages**
 

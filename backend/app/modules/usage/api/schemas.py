@@ -90,3 +90,28 @@ class UsageEventOut(BaseModel):
 class HistorialUsoOut(BaseModel):
     data: list[UsageEventOut]
     pagination: PaginationOut
+
+
+class PromedioAplicacionOut(BaseModel):
+    app_package: str
+    average_daily_seconds: float
+    observed_days: int
+    coverage: Literal["COMPLETE", "PARTIAL", "UNKNOWN"]
+
+    @field_serializer("average_daily_seconds")
+    def publicar_numero(self, valor: float) -> float:
+        return int(valor) if valor.is_integer() else valor
+
+
+class PromediosSemanalesDataOut(BaseModel):
+    from_: datetime = Field(serialization_alias="from")
+    to: datetime
+    apps: list[PromedioAplicacionOut]
+
+    @field_serializer("from_", "to")
+    def serializar_en_utc(self, instante: datetime) -> datetime:
+        return instante.astimezone(UTC)
+
+
+class PromediosSemanalesResponse(BaseModel):
+    data: PromediosSemanalesDataOut
