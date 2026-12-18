@@ -91,3 +91,34 @@ class ChallengeOut(BaseModel):
 class ChallengeListOut(BaseModel):
     data: list[ChallengeOut]
     pagination: PaginationOut
+
+
+class GamificationProgressOut(BaseModel):
+    current_streak_days: int
+    best_streak_days: int
+    forgiveness_available: bool
+    consecutive_compliant_days_since_forgiveness: int
+    active_challenge: ChallengeOut | None
+    trophies_unlocked: int
+    calculated_at: datetime
+
+    @classmethod
+    def from_progress(cls, progress) -> "GamificationProgressOut":
+        return cls(
+            current_streak_days=progress.current_streak_days,
+            best_streak_days=progress.best_streak_days,
+            forgiveness_available=progress.forgiveness_available,
+            consecutive_compliant_days_since_forgiveness=(
+                progress.consecutive_compliant_days_since_forgiveness
+            ),
+            active_challenge=(
+                ChallengeOut.from_challenge(progress.active_challenge)
+                if progress.active_challenge is not None else None
+            ),
+            trophies_unlocked=progress.trophies_unlocked,
+            calculated_at=progress.calculated_at,
+        )
+
+
+class GamificationProgressResponse(BaseModel):
+    data: GamificationProgressOut

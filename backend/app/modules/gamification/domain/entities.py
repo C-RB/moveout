@@ -90,3 +90,16 @@ class IntervencionRegistrada:
     has_any_delivery: bool
     has_interaction_event: bool
     has_any_pause: bool
+
+
+@dataclass(frozen=True)
+class IntervencionDetectada:
+    id: uuid.UUID
+    occurred_at: datetime
+
+
+@dataclass(frozen=True)
+class EvidenciaRecepcion:
+    intervencion_id: uuid.UUID
+    occurred_at: datetime
+    tipo: str  # POSITIVA | FALLIDA | INCIERTA

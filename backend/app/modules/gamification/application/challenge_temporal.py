@@ -59,6 +59,10 @@ class ConfiguracionTemporal:
     def limite_bruto(self) -> DailyLimit | None:
         return self._limite
 
+    def candidatos_frontera(self) -> list[tuple[str, time]]:
+        """Combinaciones de zona y reinicio que podrían explicar una frontera histórica."""
+        return sorted(self._candidatos())
+
     def _puntos_de_cambio(self) -> list[datetime]:
         puntos: set[datetime] = set()
         if self._configuracion is not None:

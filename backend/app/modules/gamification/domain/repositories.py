@@ -1,13 +1,43 @@
 import uuid
+from datetime import datetime
 from typing import Protocol
 
-from app.modules.gamification.domain.entities import Trophy
+from app.modules.gamification.domain.entities import (
+    EvidenciaRecepcion,
+    IntervencionDetectada,
+    Trophy,
+)
 
 
 class TrophyRepository(Protocol):
     def find(
         self, user_id: uuid.UUID, unlocked: bool | None, after_id: uuid.UUID | None, limit: int
     ) -> list[Trophy]: ...
+
+    def count_unlocked(self, user_id: uuid.UUID) -> int: ...
+
+
+class ProgressRepository(Protocol):
+    def fecha_alta(self, user_id: uuid.UUID) -> datetime | None: ...
+
+    def intervenciones_detectadas(
+        self, user_id: uuid.UUID, desde: datetime, hasta: datetime,
+    ) -> list[IntervencionDetectada]: ...
+
+    def evidencias_recepcion(
+        self, user_id: uuid.UUID, desde: datetime, hasta: datetime,
+    ) -> list[EvidenciaRecepcion]: ...
+
+    def guardar_racha(
+        self,
+        user_id: uuid.UUID,
+        *,
+        racha_actual: int,
+        mejor_racha: int,
+        perdon_disponible: bool,
+        dias_cumplidos_desde_perdon: int,
+        actualizado_en: datetime,
+    ) -> None: ...
 
 import uuid as _uuid
 from datetime import date as _date, datetime as _datetime

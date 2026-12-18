@@ -109,34 +109,77 @@ class ChallengeService:
                     periodo = temporal.resolver_semana(registro.week_start)
                 except PeriodoNoVerificable:
                     raise ApiError(500, "INTERNAL_ERROR") from None
-                evaluacion = EvaluadorDesafios(
-                    self._repositorio, temporal, ahora,
-                ).evaluar(registro, periodo)
-                persistido = self._persistir(registro, evaluacion)
-                desafios.append(Challenge(
-                    id=registro.id,
-                    code=registro.code,
-                    name=registro.name,
-                    condition=registro.condition,
-                    period=ChallengePeriod(
-                        start=periodo.start.astimezone(UTC),
-                        end=periodo.end.astimezone(UTC),
-                        time_zone=periodo.time_zone,
-                    ),
-                    current=persistido.current,
-                    target=registro.target,
-                    details=evaluacion.details,
-                    completed=persistido.completed,
-                    completed_at=(
-                        persistido.completed_at.astimezone(UTC)
-                        if persistido.completed_at is not None else None
-                    ),
-                ))
+                desafios.append(self._evaluar_registro(registro, periodo, ahora, temporal))
             self._commit()
             return ChallengePage(desafios, siguiente)
         except Exception:
             self._rollback()
             raise
+
+    def resolver_vigente(
+        self,
+        user_id: uuid.UUID,
+        ahora: datetime,
+        temporal: ConfiguracionTemporal,
+        *,
+        degradar_periodo: bool = False,
+    ) -> Challenge | None:
+        """Resuelve, evalúa y persiste la semana vigente sin confirmar la transacción.
+
+        Con ``degradar_periodo=True`` (#44, DEC-044-007), un periodo no verificable
+        devuelve ``None`` sin inventar ni modificar una asignación. #45 conserva su
+        manejo de error 500 al no usar la degradación.
+        """
+        try:
+            semana_actual = temporal.semana_actual(ahora)
+        except PeriodoNoVerificable:
+            if degradar_periodo:
+                return None
+            raise ApiError(500, "INTERNAL_ERROR") from None
+        if degradar_periodo:
+            try:
+                periodo = temporal.resolver_semana(semana_actual)
+            except PeriodoNoVerificable:
+                return None
+            registro = self._asegurar_asignacion(user_id, semana_actual)
+        else:
+            registro = self._asegurar_asignacion(user_id, semana_actual)
+            try:
+                periodo = temporal.resolver_semana(semana_actual)
+            except PeriodoNoVerificable:
+                raise ApiError(500, "INTERNAL_ERROR") from None
+        return self._evaluar_registro(registro, periodo, ahora, temporal)
+
+    def _evaluar_registro(
+        self,
+        registro: DesafioSemanalRegistrado,
+        periodo,
+        ahora: datetime,
+        temporal: ConfiguracionTemporal,
+    ) -> Challenge:
+        evaluacion = EvaluadorDesafios(
+            self._repositorio, temporal, ahora,
+        ).evaluar(registro, periodo)
+        persistido = self._persistir(registro, evaluacion)
+        return Challenge(
+            id=registro.id,
+            code=registro.code,
+            name=registro.name,
+            condition=registro.condition,
+            period=ChallengePeriod(
+                start=periodo.start.astimezone(UTC),
+                end=periodo.end.astimezone(UTC),
+                time_zone=periodo.time_zone,
+            ),
+            current=persistido.current,
+            target=registro.target,
+            details=evaluacion.details,
+            completed=persistido.completed,
+            completed_at=(
+                persistido.completed_at.astimezone(UTC)
+                if persistido.completed_at is not None else None
+            ),
+        )
 
     def _asegurar_asignacion(self, user_id: uuid.UUID, week_start: date) -> DesafioSemanalRegistrado:
         existente = self._repositorio.buscar_asignacion(user_id, week_start)

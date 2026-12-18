@@ -3,14 +3,21 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from app.modules.gamification.api.dependencies import get_challenge_service, get_trophy_service
+from app.modules.gamification.api.dependencies import (
+    get_challenge_service,
+    get_progress_service,
+    get_trophy_service,
+)
 from app.modules.gamification.api.schemas import (
     ChallengeListOut,
     ChallengeOut,
+    GamificationProgressOut,
+    GamificationProgressResponse,
     TrophyListOut,
     TrophyOut,
 )
 from app.modules.gamification.application.challenge_service import ChallengeService
+from app.modules.gamification.application.progress_service import ProgressService
 from app.modules.gamification.application.trophy_service import TrophyService
 from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
@@ -21,6 +28,12 @@ router = APIRouter()
 
 _ERRORES_DESAFIOS = {
     400: {"model": ErrorResponse, "description": "INVALID_CURSOR"},
+    401: {"model": ErrorResponse, "description": "UNAUTHENTICATED"},
+    422: {"model": ErrorResponse, "description": "VALIDATION_ERROR"},
+    500: {"model": ErrorResponse, "description": "INTERNAL_ERROR"},
+}
+
+_ERRORES_PROGRESO = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED"},
     422: {"model": ErrorResponse, "description": "VALIDATION_ERROR"},
     500: {"model": ErrorResponse, "description": "INTERNAL_ERROR"},
@@ -37,6 +50,23 @@ def _validar_query(solicitud: Request) -> None:
         for nombre in sorted(solicitud.query_params)
         if nombre not in permitidos or len(solicitud.query_params.getlist(nombre)) != 1
     ]
+    if problemas:
+        raise ApiError(422, "VALIDATION_ERROR", problemas)
+
+
+def _validar_entrada_progreso(solicitud: Request, cuerpo: bytes) -> None:
+    problemas = []
+    for nombre in sorted(solicitud.query_params):
+        problemas.append({
+            "field": f"query.{nombre}",
+            "issue": (
+                "duplicate"
+                if len(solicitud.query_params.getlist(nombre)) != 1
+                else "extra_forbidden"
+            ),
+        })
+    if cuerpo:
+        problemas.append({"field": "body", "issue": "extra_forbidden"})
     if problemas:
         raise ApiError(422, "VALIDATION_ERROR", problemas)
 
@@ -81,4 +111,25 @@ def list_challenges(
     return ChallengeListOut(
         data=[ChallengeOut.from_challenge(challenge) for challenge in page.challenges],
         pagination=PaginationOut.after(page.next_cursor),
+    )
+
+
+@router.get(
+    "/gamification/progress",
+    response_model=GamificationProgressResponse,
+    responses=_ERRORES_PROGRESO,
+    description=(
+        "Devuelve las rachas y el perdón acreditados desde el alta, el desafío semanal "
+        "vigente y el total de trofeos desbloqueados propios, sin XP. GET sin parámetros "
+        "ni cuerpo."
+    ),
+)
+async def get_progress(
+    solicitud: Request,
+    user_id: uuid.UUID = Depends(current_user_id),
+    service: ProgressService = Depends(get_progress_service),
+):
+    _validar_entrada_progreso(solicitud, await solicitud.body())
+    return GamificationProgressResponse(
+        data=GamificationProgressOut.from_progress(service.obtener(user_id))
     )
