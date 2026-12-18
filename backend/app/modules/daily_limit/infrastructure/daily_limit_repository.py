@@ -33,6 +33,7 @@ def _to_entity(row: DailyLimitRow) -> DailyLimit:
         values=_values(row),
         version=row.version_registro,
         updated_at=row.fecha_actualizacion,
+        effective_from=row.configuracion_vigente_desde,
         pending=pending,
     )
 
@@ -59,7 +60,8 @@ class SqlDailyLimitRepository:
         aplicada = self._session.execute(
             text(
                 """UPDATE limite_diario l
-                      SET minutos_base = p.minutos_base,
+                      SET configuracion_vigente_desde = p.vigente_desde,
+                          minutos_base = p.minutos_base,
                           hora_reinicio = p.hora_reinicio,
                           extensiones_habilitadas = p.extensiones_habilitadas,
                           max_extensiones_diarias = p.max_extensiones_diarias
@@ -84,9 +86,16 @@ class SqlDailyLimitRepository:
         self._session.execute(text("DELETE FROM limite_diario_pendiente WHERE usuario_id = :usuario"), parametros)
         return True
 
-    def time_zone(self, user_id: uuid.UUID) -> str:
+    def time_zone(self, user_id: uuid.UUID, at: datetime) -> str:
         zona = self._session.scalar(
-            text("SELECT zona_horaria FROM configuracion WHERE usuario_id = :usuario"), {"usuario": user_id}
+            text("""
+                SELECT COALESCE(p.zona_horaria, c.zona_horaria)
+                  FROM configuracion c
+                  LEFT JOIN configuracion_pendiente p
+                    ON p.usuario_id = c.usuario_id AND p.vigente_desde <= :instante
+                 WHERE c.usuario_id = :usuario
+            """),
+            {"usuario": user_id, "instante": at},
         )
         return zona or DEFAULT_TIME_ZONE
 
@@ -107,7 +116,10 @@ class SqlDailyLimitRepository:
         # La pendiente es parte del recurso: tocar_registro sube la versión aunque no cambie ninguna columna.
         tocada = self._session.execute(
             text(
-                """UPDATE limite_diario SET version_registro = version_registro
+                """UPDATE limite_diario SET configuracion_vigente_desde = CASE
+                           WHEN version_registro = 1 THEN coalesce(configuracion_vigente_desde, fecha_actualizacion)
+                           ELSE configuracion_vigente_desde
+                        END
                     WHERE usuario_id = :usuario AND version_registro = :version"""
             ),
             parametros,

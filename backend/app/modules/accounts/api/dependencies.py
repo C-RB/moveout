@@ -17,6 +17,8 @@ from app.modules.accounts.infrastructure.repositories import (
     SqlTermsRepository,
 )
 from app.modules.accounts.infrastructure.tokens import JwtAccessTokenIssuer
+from app.modules.gamification.application.challenge_service import PerfilDesafio
+from app.modules.gamification.infrastructure.challenge_repository import SqlChallengeRepository
 from app.shared.config import settings
 from app.shared.database import get_session
 from app.shared.rate_limit import ProcessRateLimiter
@@ -49,11 +51,13 @@ def get_configuration_repository(
 
 
 def get_profile_service(session: Session = Depends(get_session)) -> ProfileService:
+    desafio = PerfilDesafio(SqlChallengeRepository(session))
     return ProfileService(
         accounts=SqlAccountRepository(session),
         configurations=SqlConfigurationRepository(session),
         commit=session.commit,
         rollback=session.rollback,
+        challenge_completed=desafio.challenge_completed,
     )
 
 

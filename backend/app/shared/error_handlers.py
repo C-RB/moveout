@@ -16,6 +16,11 @@ DEFAULT_MESSAGES = {
     500: "Error interno del servidor",
 }
 FALLBACK_MESSAGE = "No se puede completar la operación"
+MESSAGES_BY_CODE = {
+    "POSTPONE_LIMIT_REACHED": "No se permiten más aplazamientos",
+    "INVALID_JSON": "El cuerpo JSON no se puede interpretar",
+    "INVALID_QUERY": "Los parámetros de consulta no son válidos",
+}
 HTTP_ERROR_CODES = {401: "UNAUTHENTICATED", 404: "RESOURCE_NOT_FOUND", 429: "RATE_LIMITED"}
 
 
@@ -28,7 +33,7 @@ def _error_response(
 ) -> JSONResponse:
     error = {
         "code": code,
-        "message": DEFAULT_MESSAGES.get(status, FALLBACK_MESSAGE),
+        "message": MESSAGES_BY_CODE.get(code, DEFAULT_MESSAGES.get(status, FALLBACK_MESSAGE)),
         "details": details,
         "request_id": request.headers.get("x-request-id") or f"req_{uuid.uuid4().hex[:12]}",
     }

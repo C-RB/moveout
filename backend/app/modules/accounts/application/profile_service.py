@@ -24,11 +24,13 @@ class ProfileService:
         configurations: ConfigurationRepository,
         commit: Callable[[], None],
         rollback: Callable[[], None],
+        challenge_completed: Callable[[uuid.UUID, datetime], bool] | None = None,
     ):
         self._accounts = accounts
         self._configurations = configurations
         self._commit = commit
         self._rollback = rollback
+        self._challenge_completed = challenge_completed
 
     def get_profile(self, user_id: uuid.UUID) -> ProfileView:
         try:
@@ -38,6 +40,10 @@ class ProfileService:
             if config is None or account is None:
                 raise ApiError(404, "RESOURCE_NOT_FOUND")
             summary = self._accounts.profile_summary(user_id, config.time_zone, now)
+            summary["challenge_completed"] = bool(
+                self._challenge_completed(user_id, now)
+                if self._challenge_completed is not None else False
+            )
             self._commit()
             return ProfileView(account, config.intervention_level, summary)
         except Exception:

@@ -26,7 +26,15 @@ class SqlInterventionRepository:
 
     def set_state(self, intervention_id: uuid.UUID, state: str) -> None:
         self._session.execute(
-            text("UPDATE intervencion SET estado_intervencion = :estado WHERE intervencion_id = :intervencion"),
+            text("""
+                UPDATE intervencion
+                   SET estado_intervencion = :estado,
+                       reanudar_en = CASE
+                           WHEN estado_intervencion = 'POSTPONED' AND CAST(:estado AS varchar) <> 'POSTPONED' THEN NULL
+                           ELSE reanudar_en
+                       END
+                 WHERE intervencion_id = :intervencion
+            """),
             {"estado": state, "intervencion": intervention_id},
         )
 

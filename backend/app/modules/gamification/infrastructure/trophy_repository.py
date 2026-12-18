@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.gamification.domain.entities import Trophy
@@ -43,3 +43,13 @@ class SqlTrophyRepository:
 
         query = query.order_by(TrophyRow.trofeo_id).limit(limit)
         return [_to_entity(row, progress) for row, progress in self._session.execute(query)]
+
+    def count_unlocked(self, user_id: uuid.UUID) -> int:
+        return int(self._session.scalar(
+            select(func.count())
+            .select_from(UserTrophyRow)
+            .where(
+                UserTrophyRow.usuario_id == user_id,
+                UserTrophyRow.fecha_desbloqueo.is_not(None),
+            )
+        ) or 0)

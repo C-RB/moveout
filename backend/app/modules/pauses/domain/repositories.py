@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.pauses.domain.entities import Pause
+from app.modules.pauses.domain.entities import GiroDePausa, Pause
 
 
 class PauseRepository(Protocol):
@@ -30,8 +30,17 @@ class PauseRepository(Protocol):
 
     def add(self, pause: Pause, operation_id: uuid.UUID) -> None: ...
 
+    def cambiar_estado(self, pause_id: uuid.UUID, state: str) -> None: ...
+
 
 class InterventionReader(Protocol):
     """Solo lectura: las intervenciones las administra otro módulo."""
 
     def state_of(self, user_id: uuid.UUID, intervention_id: uuid.UUID) -> str | None: ...
+
+
+class LectorGiros(Protocol):
+    """Solo lectura: los giros los administra la ruleta."""
+
+    def buscar(self, user_id: uuid.UUID, spin_id: uuid.UUID) -> GiroDePausa | None:
+        """None si no existe o su intervención es de otra persona."""

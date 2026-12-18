@@ -191,6 +191,30 @@ def test_aplica_el_limite_pendiente_que_ya_debia_regir(client, user_id):
     assert (data["base_minutes"], data["max_daily_extensions"]) == (90, 3)
 
 
+def set_pending_time_zone(user_id: uuid.UUID, zone: str, effective_from: str) -> None:
+    run(
+        f"""INSERT INTO configuracion_pendiente (usuario_id, zona_horaria, vigente_desde)
+            VALUES (:user, :zone, now() {effective_from})""",
+        user=user_id, zone=zone,
+    )
+
+
+def test_usa_la_zona_pendiente_que_ya_debia_regir_aunque_no_se_haya_aplicado(client, user_id):
+    set_time_zone(user_id)
+    set_pending_time_zone(user_id, "Asia/Tokyo", "- interval '1 minute'")
+
+    day = client.get(URL).json()["data"]["day"]
+
+    assert (day["time_zone"], day["starts_at"]) == ("Asia/Tokyo", utc_text(today("Asia/Tokyo").starts_at))
+
+
+def test_ignora_la_zona_pendiente_que_aun_no_rige(client, user_id):
+    set_time_zone(user_id)
+    set_pending_time_zone(user_id, "Asia/Tokyo", "+ interval '1 hour'")
+
+    assert client.get(URL).json()["data"]["day"]["time_zone"] == "UTC"
+
+
 def test_sin_token_responde_401():
     response = TestClient(app).get(URL)
 

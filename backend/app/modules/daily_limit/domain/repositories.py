@@ -17,8 +17,11 @@ class DailyLimitRepository(Protocol):
     def apply_pending(self, user_id: uuid.UUID, now: datetime) -> bool:
         """Pasa a vigente la pendiente cuyo vigente_desde ya llegó. False si no había ninguna."""
 
-    def time_zone(self, user_id: uuid.UUID) -> str:
-        """Zona horaria vigente de la persona, o la por defecto si aún no tiene configuración."""
+    def time_zone(self, user_id: uuid.UUID, at: datetime) -> str:
+        """Zona horaria que rige en `at`, o la por defecto si aún no tiene configuración.
+
+        Incluye el cambio de zona pendiente cuyo vigente_desde ya llegó aunque nadie lo haya aplicado.
+        """
 
     def create(self, user_id: uuid.UUID, values: DailyLimitValues) -> None:
         """Primer guardado: queda vigente de inmediato, con versión 1."""

@@ -1,5 +1,4 @@
 from fastapi import Depends
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.api.dependencies import get_configuration_repository, get_profile_service
@@ -13,10 +12,9 @@ from app.shared.database import get_session
 
 
 def begin_snapshot(session: Session) -> None:
-    """Cierra lo leído hasta ahora y abre una transacción REPEATABLE READ de solo lectura."""
-    session.commit()
+    """Descarta lo leído al autenticar y abre una transacción REPEATABLE READ por intento."""
+    session.rollback()
     session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-    session.execute(text("SET TRANSACTION READ ONLY"))
 
 
 def get_sync_service(session: Session = Depends(get_session)) -> SyncService:
@@ -31,4 +29,6 @@ def get_sync_service(session: Session = Depends(get_session)) -> SyncService:
         get_profile_service(session),
         get_configuration_repository(session),
         lambda: begin_snapshot(session),
+        commit=session.commit,
+        rollback=session.rollback,
     )

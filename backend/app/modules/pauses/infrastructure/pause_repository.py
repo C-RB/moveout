@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.pauses.domain.entities import FrozenConfiguration, Pause
@@ -20,6 +20,7 @@ def _to_entity(row: PauseRow) -> Pause:
         origin=row.origen,
         context_id=row.contexto_id,
         exercise_id=row.ejercicio_id,
+        spin_id=row.giro_ruleta_id,
         pause_type=row.tipo_pausa,
         verification_method=row.metodo_verificacion,
         config_version=row.version_configuracion,
@@ -42,6 +43,7 @@ def _to_row(pause: Pause) -> PauseRow:
         pausa_local_id=pause.local_pause_id,
         ejercicio_id=pause.exercise_id,
         intervencion_id=pause.intervention_id,
+        giro_ruleta_id=pause.spin_id,
         contexto_id=pause.context_id,
         origen=pause.origin,
         tipo_pausa=pause.pause_type,
@@ -112,6 +114,9 @@ class SqlPauseRepository:
             )
         )
         self._session.flush()
+
+    def cambiar_estado(self, pause_id: uuid.UUID, state: str) -> None:
+        self._session.execute(update(PauseRow).where(PauseRow.pausa_id == pause_id).values(estado_pausa=state))
 
     def _first(self, *conditions) -> Pause | None:
         row = self._session.scalars(select(PauseRow).where(*conditions)).first()

@@ -95,6 +95,7 @@ class ConfigurationRow(Base):
         "nivel_intervencion", String(20), server_default=text("'SUAVE'")
     )
     time_zone: Mapped[str] = mapped_column("zona_horaria", String(64))
+    zone_effective_from: Mapped[datetime | None] = mapped_column("zona_vigente_desde", DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         "fecha_actualizacion",
         DateTime(timezone=True),

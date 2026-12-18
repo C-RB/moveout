@@ -189,3 +189,40 @@ def test_historial_conserva_el_error_interno_compartido(client, monkeypatch):
     respuesta = TestClient(app, headers=client.headers, raise_server_exceptions=False).get(RUTA, params=RANGO)
     assert respuesta.status_code == 500
     assert respuesta.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+@pytest.mark.parametrize("columna", ["segundos_uso", "aperturas", "version_configuracion"])
+@pytest.mark.parametrize("valor", ["NaN", "Infinity", "-Infinity", "0.5", "-1"])
+def test_postgres_rechaza_consumo_no_entero_o_no_finito(user_id, columna, valor):
+    from sqlalchemy.exc import IntegrityError
+
+    identificador = insertar_evento(user_id)
+    with pytest.raises(IntegrityError) as error:
+        run(f"UPDATE evento_uso SET {columna} = CAST(:valor AS numeric) WHERE evento_uso_id = :id",
+            valor=valor, id=identificador)
+    assert error.value.orig.sqlstate == "23514"
+
+
+def test_postgres_respeta_minimos_y_serializa_enteros_grandes(client, user_id):
+    from sqlalchemy.exc import IntegrityError
+
+    identificador = insertar_evento(user_id)
+    with pytest.raises(IntegrityError):
+        run("UPDATE evento_uso SET version_configuracion = 0 WHERE evento_uso_id = :id", id=identificador)
+    run("""UPDATE evento_uso SET segundos_uso = 0, aperturas = 0, version_configuracion = 1
+            WHERE evento_uso_id = :id""", id=identificador)
+    minimo = consultar(client)["data"][0]
+    assert (minimo["usage_seconds"], minimo["openings"], minimo["config_version"]) == (0, 0, 1)
+
+    grande = 2**80
+    run("UPDATE evento_uso SET aperturas = :n, version_configuracion = :n WHERE evento_uso_id = :id",
+        n=grande, id=identificador)
+    maximo = consultar(client)["data"][0]
+    assert (maximo["openings"], maximo["config_version"]) == (grande, grande)
+
+    segundos = 2**31
+    run("""UPDATE evento_uso SET segundos_uso = :segundos,
+              inicio_sesion = fin_sesion - CAST(:segundos AS bigint) * interval '1 second'
+            WHERE evento_uso_id = :id""", segundos=segundos, id=identificador)
+    ampliado = consultar(client, **{"from": "1900-01-01T00:00:00Z"})["data"][0]
+    assert ampliado["usage_seconds"] == segundos

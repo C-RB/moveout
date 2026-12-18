@@ -18,6 +18,7 @@ conexión. El video de la cámara se procesa solo en el dispositivo; no se guard
 | --- | --- |
 | `docs/contrato-API.md` | Contratos de cada endpoint (`#NN`), su encargado, reglas y trazabilidad RF/RNF |
 | `docs/SDD-moveout.md` | Diseño del sistema y diagramas (`docs/img/`) |
+| `docs/adrs/README.md` | Índice de decisiones arquitectónicas y trazabilidad de implementación y pruebas |
 | `docs/consentimientos.md` | Finalidades y consentimientos de privacidad |
 
 Lee solo lo que tu tarea necesita y cita los contratos (`#NN`) y requisitos (`RF-xx`, `RNF-xx`) que

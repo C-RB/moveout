@@ -15,9 +15,9 @@ def _to_entity(fila: EventoUsoRow) -> UsageEvent:
         app_package=fila.paquete_app,
         session_started_at=fila.inicio_sesion,
         session_ended_at=fila.fin_sesion,
-        usage_seconds=fila.segundos_uso,
-        openings=fila.aperturas,
-        config_version=fila.version_configuracion,
+        usage_seconds=int(fila.segundos_uso),
+        openings=int(fila.aperturas),
+        config_version=int(fila.version_configuracion),
         received_at=fila.fecha_recepcion,
         local_intervention_id=fila.intervencion_local_id,
     )

@@ -23,3 +23,4 @@ class DailyLimit:
     version: int
     updated_at: datetime | None
     pending: PendingLimit | None
+    effective_from: datetime | None = None

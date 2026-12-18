@@ -23,7 +23,7 @@ class SuggestionService:
 
     def suggest(self, user_id: uuid.UUID, app_packages: list[str]) -> Suggestion:
         now = self._now()
-        zone = self._limits.time_zone(user_id)
+        zone = self._limits.time_zone(user_id, now)
         reset_time = effective_values(self._limits.get(user_id), now).reset_time
 
         # Los últimos siete días lógicos completos: el día en curso queda fuera.

@@ -29,7 +29,7 @@ class DailyQuota:
 
     def today(self, user_id: uuid.UUID, now: datetime) -> Quota:
         limit = effective_values(self._limits.get(user_id), now)
-        day = calcular_dia_logico(now, self._limits.time_zone(user_id), limit.reset_time)
+        day = calcular_dia_logico(now, self._limits.time_zone(user_id, now), limit.reset_time)
         usage = self._history.usage(user_id, limit.app_packages, day.starts_at, day.ends_at)
         balance = calculate_balance(
             limit,

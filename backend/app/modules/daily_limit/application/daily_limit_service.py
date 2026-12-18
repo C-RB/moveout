@@ -18,16 +18,19 @@ class DailyLimitService:
         self,
         limits: DailyLimitRepository,
         commit: Callable[[], None],
-        now: Callable[[], datetime] = utc_now,
+        now: Callable[[], datetime] | None = None,
     ):
         self._limits = limits
         self._commit = commit
-        self._now = now
+        self._now = now or utc_now
 
-    def get(self, user_id: uuid.UUID) -> DailyLimit:
+    def get(
+        self, user_id: uuid.UUID, now: datetime | None = None, *, commit: bool = True
+    ) -> DailyLimit:
+        now = self._now() if now is None else now
         limit = self.read(user_id)
-        if limit.pending is not None and limit.pending.effective_from <= self._now():
-            limit = self._apply_due_pending(user_id)
+        if limit.pending is not None and limit.pending.effective_from <= now:
+            limit = self._apply_due_pending(user_id, now, commit=commit)
         return limit
 
     def read(self, user_id: uuid.UUID) -> DailyLimit:
@@ -70,19 +73,21 @@ class DailyLimitService:
             return None
         if limit.pending is not None and limit.pending.values == values:
             return limit.pending
-        day = calcular_dia_logico(self._now(), self._limits.time_zone(user_id), limit.values.reset_time)
+        now = self._now()
+        day = calcular_dia_logico(now, self._limits.time_zone(user_id, now), limit.values.reset_time)
         return PendingLimit(values=values, effective_from=day.ends_at)
 
-    def _apply_due_pending(self, user_id: uuid.UUID) -> DailyLimit:
+    def _apply_due_pending(self, user_id: uuid.UUID, now: datetime, *, commit: bool = True) -> DailyLimit:
         # Bajo el bloqueo, por si otra petición ya la aplicó mientras tanto.
         self._limits.lock_user(user_id)
-        if self._limits.apply_pending(user_id, self._now()):
-            return self._save(user_id)
+        if self._limits.apply_pending(user_id, now):
+            return self._save(user_id, commit=commit)
         return self._limits.get(user_id)
 
-    def _save(self, user_id: uuid.UUID) -> DailyLimit:
+    def _save(self, user_id: uuid.UUID, *, commit: bool = True) -> DailyLimit:
         self._limits.incrementar_configuracion(user_id)
-        self._commit()
+        if commit:
+            self._commit()
         return self._limits.get(user_id)
 
     def _require_valid(self, values: DailyLimitValues) -> None:

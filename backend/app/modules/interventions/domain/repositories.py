@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.modules.interventions.domain.entities import Intervention, InterventionState
+from app.modules.interventions.domain.entities import Intervention, InterventionEvent, InterventionState
+from app.shared.acknowledgement import Acknowledgement
+
+
+class RepositorioEventos(Protocol):
+    def bloquear(self, usuario: uuid.UUID) -> None: ...
+
+    def registrar(self, evento: InterventionEvent) -> Acknowledgement: ...
+
+    def actualizar(self, usuario: uuid.UUID, intervencion: Intervention) -> None: ...
 
 
 class RepositorioConsultas(Protocol):

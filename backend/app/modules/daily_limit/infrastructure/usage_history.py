@@ -26,7 +26,7 @@ class SqlUsageHistory:
             ).bindparams(bindparam("apps", expanding=True)),
             {"usuario": user_id, "apps": app_packages, "desde": starts_at, "hasta": ends_at},
         )
-        return [UsageSample(occurred_at=row[0], seconds=row[1]) for row in rows]
+        return [UsageSample(occurred_at=row[0], seconds=int(row[1])) for row in rows]
 
     def coverage(
         self, user_id: uuid.UUID, app_packages: list[str], starts_at: datetime, ends_at: datetime

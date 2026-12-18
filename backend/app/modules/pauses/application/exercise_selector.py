@@ -1,17 +1,27 @@
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from app.modules.exercises.domain.entities import Exercise
+from app.modules.exercises.domain.entities import Configuration, Exercise
 from app.modules.exercises.domain.repositories import (
     CatalogFilter,
     ContextRepository,
     ExerciseRepository,
     PreferenceRepository,
 )
+from app.modules.exercises.domain.rules import default_preference, effective_configuration
 from app.modules.pauses.domain.entities import PauseRequest
+from app.modules.pauses.domain.escalado import escalar_duracion
 from app.shared.errors import ApiError
 
 MAX_CANDIDATES = 1000
+
+
+@dataclass(frozen=True)
+class Selection:
+    exercise: Exercise
+    pause_type: str
+    configuration: Configuration
 
 
 class ExerciseSelector:
@@ -27,13 +37,18 @@ class ExerciseSelector:
         self._preferences = preferences
         self._choose = choose
 
-    def select(self, request: PauseRequest) -> tuple[Exercise, str]:
-        """Ejercicio de la pausa y el tipo con que queda registrada."""
+    def select(self, request: PauseRequest, multiplier: int = 1) -> Selection:
+        """Ejercicio de la pausa, el tipo con que queda registrada y su configuración efectiva."""
         categories = self._categories_of_context(request)
         if request.exercise_id is not None:
             exercise = self._require_chosen(request, categories)
-            return exercise, exercise.pause_types[0]
-        return self._choose(self._candidates(request, categories)), request.pause_type
+            return Selection(exercise, exercise.pause_types[0], self._configuration(request, exercise, 1))
+        exercise = self._choose(self._candidates(request, categories, multiplier))
+        return Selection(exercise, request.pause_type, self._configuration(request, exercise, multiplier))
+
+    def _configuration(self, request: PauseRequest, exercise: Exercise, multiplier: int) -> Configuration | None:
+        preference = self._preferences.get(request.user_id, exercise.id) or default_preference(exercise)
+        return escalar_duracion(effective_configuration(exercise, preference), multiplier)
 
     def _categories_of_context(self, request: PauseRequest) -> set[str] | None:
         if request.context_id is None:
@@ -52,12 +67,14 @@ class ExerciseSelector:
             raise ApiError(409, "NO_COMPATIBLE_EXERCISE")
         return exercise
 
-    def _candidates(self, request: PauseRequest, categories: set[str] | None) -> list[Exercise]:
+    def _candidates(self, request: PauseRequest, categories: set[str] | None, multiplier: int) -> list[Exercise]:
         criteria = CatalogFilter(request.user_id, categories=categories, pause_type=request.pause_type)
         found = [
             exercise
             for exercise in self._exercises.find_published(criteria, None, MAX_CANDIDATES)
-            if self._can_verify(exercise, request) and self._is_allowed(exercise.id, request)
+            if self._can_verify(exercise, request)
+            and self._is_allowed(exercise.id, request)
+            and self._configuration(request, exercise, multiplier) is not None
         ]
         if not found:
             raise ApiError(409, "NO_COMPATIBLE_EXERCISE")
