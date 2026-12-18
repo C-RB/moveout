@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.modules.accounts.application.profile_service import ProfileService
 from app.modules.accounts.domain.entities import PendingTimeZone, UserConfiguration
@@ -18,6 +18,18 @@ from app.modules.rules.domain.entities import Rule
 from app.modules.sync.domain.repositories import ConfigVersionRepository
 from app.shared.pagination import MAX_LIMIT
 from app.shared.errors import ApiError
+
+# Un conflicto recuperable reintenta con una transacción y un instante nuevos.
+MAX_SNAPSHOT_ATTEMPTS = 3
+SQLSTATES_RECUPERABLES = {"40001", "40P01"}
+
+
+def _conflicto_recuperable(error: Exception) -> bool:
+    origen = getattr(error, "orig", error)
+    return (
+        getattr(origen, "sqlstate", None) in SQLSTATES_RECUPERABLES
+        or getattr(origen, "pgcode", None) in SQLSTATES_RECUPERABLES
+    )
 
 
 @dataclass(frozen=True)
@@ -47,7 +59,9 @@ class SyncService:
         profile: ProfileService,
         configurations: ConfigurationRepository,
         begin_snapshot: Callable[[], None],
-        now: Callable[[], datetime] = utc_now,
+        now: Callable[[], datetime] | None = None,
+        commit: Callable[[], None] | None = None,
+        rollback: Callable[[], None] | None = None,
     ):
         self._daily_limits = daily_limits
         self._rules_state = rules_state
@@ -58,23 +72,44 @@ class SyncService:
         self._profile = profile
         self._configurations = configurations
         self._begin_snapshot = begin_snapshot
-        self._now = now
+        self._now = now or utc_now
+        self._commit = commit or (lambda: None)
+        self._rollback = rollback or (lambda: None)
 
     def snapshot(self, user_id: uuid.UUID) -> Snapshot:
-        # Primero se guardan los cambios que ya debían regir: dentro de la instantánea no se escribe.
-        self._daily_limits.get(user_id)
-        self._profile.get_settings(user_id)
+        for intento in range(MAX_SNAPSHOT_ATTEMPTS):
+            try:
+                self._begin_snapshot()
+                return self._snapshot_attempt(user_id)
+            except ApiError:
+                self._rollback()
+                raise
+            except Exception as error:
+                self._rollback()
+                if intento + 1 < MAX_SNAPSHOT_ATTEMPTS and _conflicto_recuperable(error):
+                    continue
+                raise
 
-        # config_version debe identificar exactamente lo que se entrega: todo sale de una misma foto
-        # de la base, aunque otra petición guarde un cambio mientras se arma la respuesta.
-        self._begin_snapshot()
+    def _snapshot_attempt(self, user_id: uuid.UUID) -> Snapshot:
         now = self._now()
-        settings = self._configurations.get_snapshot(user_id)
-        if settings[0] is None:
-            raise ApiError(404, "RESOURCE_NOT_FOUND")
-        return Snapshot(
-            settings=(settings[0], settings[1]),
-            daily_limit=self._daily_limits.read(user_id),
+        if now.tzinfo is None:
+            raise ValueError("El instante de la instantánea debe tener zona horaria")
+        now = now.astimezone(timezone.utc)
+
+        # Primero se comprueba la configuración: sin ella no se materializa ninguna pendiente.
+        config, pending = self._configurations.get_snapshot(user_id)
+        if config is None:
+            raise ApiError(500, "INTERNAL_ERROR")
+
+        daily_limit = self._daily_limits.get(user_id, now=now, commit=False)
+        if pending is not None and pending.effective_from <= now:
+            config, pending = self._configurations.get_effective(user_id, now)
+            if config is None:
+                raise ApiError(500, "INTERNAL_ERROR")
+
+        snapshot = Snapshot(
+            settings=(config, pending),
+            daily_limit=daily_limit,
             contexts=self._all_contexts(user_id),
             active_context=self._contexts.active_context(user_id),
             rules=self._all_rules(user_id),
@@ -83,6 +118,8 @@ class SyncService:
             config_version=self._config_versions.current(user_id),
             server_time=now,
         )
+        self._commit()
+        return snapshot
 
     def _all_rules(self, user_id: uuid.UUID) -> list[Rule]:
         # Todas las no eliminadas, también las deshabilitadas: es la configuración completa.
