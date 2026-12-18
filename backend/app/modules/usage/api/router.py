@@ -3,13 +3,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from app.modules.usage.api.dependencies import get_coverage_service, obtener_historial_uso
+from app.modules.usage.api.dependencies import get_coverage_service, obtener_historial_uso, obtener_sincronizacion_uso
+from app.modules.usage.api.lote_schemas import LoteUsoIn, LoteUsoOut, ResultadosUsoOut, ResultadoUsoOut, leer_lote_uso
 from app.modules.usage.api.schemas import CoverageEventIn, FiltrosHistorialUso, HistorialUsoOut, UsageEventOut
 from app.modules.usage.application.coverage_service import CoverageService
 from app.modules.usage.application.historial_uso import HistorialUso
+from app.modules.usage.application.sincronizar_uso import SincronizarUso
+from app.modules.usage.domain.entities import EventoUso, ResultadoUso
 from app.shared.auth import current_user_id
 from app.shared.errors import ApiError
-from app.shared.schemas import AckOut, AckResponse, PaginationOut
+from app.shared.schemas import AckOut, AckResponse, ErrorResponse, PaginationOut
 
 router = APIRouter()
 
@@ -54,3 +57,29 @@ def listar_eventos_uso(
         data=[UsageEventOut.desde_evento(evento) for evento in eventos],
         pagination=PaginationOut.after(siguiente),
     )
+
+
+_esquema_lote = LoteUsoIn.model_json_schema()
+_esquema_lote["properties"]["events"]["items"] = _esquema_lote.pop("$defs")["EventoUsoIn"]
+
+
+@router.post(
+    "/usage-events/batch",
+    response_model=LoteUsoOut,
+    response_model_exclude_unset=True,
+    responses={
+        400: {"model": ErrorResponse, "description": "INVALID_JSON"},
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED"},
+        409: {"model": ErrorResponse, "description": "Reservado para conflictos de lote"},
+        422: {"model": ErrorResponse, "description": "Lote inválido o UUID no correlacionable"},
+        500: {"model": ErrorResponse, "description": "INTERNAL_ERROR"},
+    },
+    openapi_extra={"requestBody": {"required": True, "content": {"application/json": {"schema": _esquema_lote}}}},
+)
+def sincronizar_eventos_uso(
+    usuario: Annotated[uuid.UUID, Depends(current_user_id)],
+    entradas: Annotated[list[EventoUso | ResultadoUso], Depends(leer_lote_uso)],
+    servicio: Annotated[SincronizarUso, Depends(obtener_sincronizacion_uso)],
+) -> LoteUsoOut:
+    resultados = servicio.ejecutar(usuario, entradas)
+    return LoteUsoOut(data=ResultadosUsoOut(results=[ResultadoUsoOut.desde_resultado(r) for r in resultados]))

@@ -313,6 +313,7 @@ class SqlConfigurationRepository:
             time_zone=row.time_zone,
             updated_at=row.updated_at,
             version=row.version,
+            zone_effective_from=row.zone_effective_from,
         )
 
     def get(self, user_id: uuid.UUID) -> UserConfiguration | None:
@@ -325,6 +326,7 @@ class SqlConfigurationRepository:
             time_zone=row.time_zone,
             updated_at=row.updated_at,
             version=row.version,
+            zone_effective_from=row.zone_effective_from,
         )
 
     def get_snapshot(
@@ -344,6 +346,7 @@ class SqlConfigurationRepository:
         pending = self._session.get(PendingConfigurationRow, user_id, populate_existing=True)
         if pending is not None and pending.effective_from <= now:
             row.time_zone = pending.time_zone
+            row.zone_effective_from = pending.effective_from
             self._session.delete(pending)
             self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})
             self._session.flush()
@@ -352,7 +355,9 @@ class SqlConfigurationRepository:
                 select(ConfigurationRow).where(ConfigurationRow.user_id == user_id)
                 .execution_options(populate_existing=True)
             ).one()
-        config = UserConfiguration(row.user_id, row.intervention_level, row.time_zone, row.updated_at, row.version)
+        config = UserConfiguration(
+            row.user_id, row.intervention_level, row.time_zone, row.updated_at, row.version, row.zone_effective_from,
+        )
         return config, self._pending_to_entity(pending)
 
     def update_settings(
@@ -393,19 +398,16 @@ class SqlConfigurationRepository:
                     resource_changed = True
         if effective_changed:
             self._session.execute(text("SELECT incrementar_configuracion(:usuario)"), {"usuario": user_id})
-        if resource_changed and not effective_changed:
+        if resource_changed and row.version == 1 and row.zone_effective_from is None:
+            row.zone_effective_from = row.updated_at
+        elif resource_changed and not effective_changed:
             # El trigger mantiene el ETag coherente también al cambiar solo el pendiente.
             self._session.execute(
                 update(ConfigurationRow).where(ConfigurationRow.user_id == user_id)
                 .values(time_zone=ConfigurationRow.time_zone)
             )
         self._session.flush()
-        refreshed = self._session.get(ConfigurationRow, user_id, populate_existing=True)
-        return (
-            UserConfiguration(refreshed.user_id, refreshed.intervention_level, refreshed.time_zone,
-                              refreshed.updated_at, refreshed.version),
-            self._pending_to_entity(pending),
-        )
+        return self.get(user_id), self._pending_to_entity(pending)
 
     @staticmethod
     def _pending_to_entity(row: PendingConfigurationRow | None) -> PendingTimeZone | None:

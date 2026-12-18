@@ -1,6 +1,9 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
+
+from app.shared.acknowledgement import Acknowledgement
 
 
 @dataclass(frozen=True)
@@ -24,7 +27,7 @@ class StoredCoverageEvent:
 
 
 @dataclass(frozen=True)
-class UsageEvent:
+class EventoUso:
     event_id: uuid.UUID
     occurred_at: datetime
     app_package: str
@@ -33,5 +36,28 @@ class UsageEvent:
     usage_seconds: int
     openings: int
     config_version: int
-    received_at: datetime
     local_intervention_id: uuid.UUID | None
+
+
+@dataclass(frozen=True)
+class UsageEvent(EventoUso):
+    received_at: datetime
+
+
+@dataclass(frozen=True)
+class UsoRegistrado:
+    evento: EventoUso
+    recepcion: datetime
+    intervencion: uuid.UUID | None
+    reconciliado: bool
+
+
+@dataclass(frozen=True)
+class ResultadoUso:
+    event_id: uuid.UUID
+    status: Literal["ACCEPTED", "DUPLICATE", "REJECTED"]
+    local_intervention_id: uuid.UUID | None = None
+    intervention_id: uuid.UUID | None = None
+    ack: Acknowledgement | None = None
+    codigo: str | None = None
+    campo: str | None = None
