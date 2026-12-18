@@ -10,6 +10,18 @@ decisiones, implementación y evidencia de pruebas.
 - ADR-0002 — Ruleta y recompensas · identificador referenciado en ADR-0001, texto fuera del repositorio.
 - ADR-0003 — Eficiencia energética · identificador referenciado en ADR-0001, texto fuera del repositorio.
 
+## Límite documental de ADR-0001 a ADR-0003 (contrato #45)
+
+El texto primario de ADR-0001 es un documento externo y ADR-0002/ADR-0003 no tienen copia local
+accesible en el repositorio. Conforme a DEC-045-020, el contrato #45 continuó con el SRS, los
+contratos #25, #27, #28, #39, #40, #44 y #45, los ADR locales y el código de la base efectiva
+37498899ae6dc8b13b30568ef6230ac9a29de1ea. No se reconstructó el contenido ausente ni se alteraron
+los flujos de sincronización o ruleta. Cuando la zona, el reinicio o el límite histórico no son
+verificables se aplica la degradación explícita de DEC-045-005 (avance acreditable con
+`historial_incompleto` o 500 `INTERNAL_ERROR` si el periodo de una fila no puede representarse).
+El cotejo documental con las fuentes primarias de ADR-0001 a ADR-0003 queda pendiente de sus
+responsables.
+
 ## Decisiones del contrato #25
 
 Decisiones aprobadas por Andrés Álvarez el 17-12-2026. Los seis adjuntos conservan sus decisiones

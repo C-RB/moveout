@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.gamification.domain.entities import Trophy
+from app.modules.gamification.domain.entities import Challenge, Trophy
 from app.shared.schemas import PaginationOut
 
 
@@ -39,4 +39,55 @@ class TrophyOut(BaseModel):
 
 class TrophyListOut(BaseModel):
     data: list[TrophyOut]
+    pagination: PaginationOut
+
+
+class ChallengePeriodOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    start: datetime = Field(alias="from")
+    end: datetime = Field(alias="to")
+    time_zone: str
+
+
+class ChallengeProgressOut(BaseModel):
+    current: int
+    target: int
+    details: dict
+
+
+class ChallengeOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    condition: str
+    period: ChallengePeriodOut
+    progress: ChallengeProgressOut
+    completed: bool
+    completed_at: datetime | None
+
+    @classmethod
+    def from_challenge(cls, challenge: Challenge) -> "ChallengeOut":
+        return cls(
+            id=challenge.id,
+            code=challenge.code,
+            name=challenge.name,
+            condition=challenge.condition,
+            period=ChallengePeriodOut(
+                start=challenge.period.start,
+                end=challenge.period.end,
+                time_zone=challenge.period.time_zone,
+            ),
+            progress=ChallengeProgressOut(
+                current=challenge.current,
+                target=challenge.target,
+                details=challenge.details,
+            ),
+            completed=challenge.completed,
+            completed_at=challenge.completed_at,
+        )
+
+
+class ChallengeListOut(BaseModel):
+    data: list[ChallengeOut]
     pagination: PaginationOut

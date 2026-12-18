@@ -5,7 +5,7 @@ Verifica que el downgrade rechaza de forma atómica cuando las marcas de vigenci
 contienen evidencia que se perdería al volver al esquema anterior.
 
 Cada prueba usa una base descartable propia (nunca ``moveout_test`` ni ``moveout``) que
-se migra a ``head``, se siembra, se intenta degradar y se descarta al final.
+se migra a ``0012``, se siembra, se intenta degradar y se descarta al final.
 """
 
 import os
@@ -50,7 +50,7 @@ def _alembic(nombre: str, *args: str) -> subprocess.CompletedProcess:
 
 @pytest.fixture
 def base():
-    """Crea una base descartable migrada a head y la descarta al terminar."""
+    """Crea una base descartable migrada a 0012 y la descarta al terminar."""
     nombre = f"moveout_0012_downgrade_{uuid.uuid4().hex[:12]}"
     admin = psycopg.connect(ADMIN_DSN, autocommit=True)
     try:
@@ -58,7 +58,7 @@ def base():
     finally:
         admin.close()
     try:
-        resultado = _alembic(nombre, "upgrade", "head")
+        resultado = _alembic(nombre, "upgrade", "0012")
         assert resultado.returncode == 0, resultado.stderr
         yield nombre
     finally:
@@ -337,7 +337,7 @@ def test_caso_f_base_compatible_downgrade_y_reupgrade(base):
     assert _revision(base) == "0011"
     assert not _existe_columna(base, "limite_diario", "configuracion_vigente_desde")
 
-    subida = _alembic(base, "upgrade", "head")
+    subida = _alembic(base, "upgrade", "0012")
     assert subida.returncode == 0, subida.stderr
     assert _revision(base) == "0012"
     assert _existe_columna(base, "limite_diario", "configuracion_vigente_desde")

@@ -1408,7 +1408,7 @@ La ficha exige validar el estado y A.4 enumera los estados. La matriz aplicada s
 
 | Código HTTP | Descripción | Ejemplo de respuesta JSON |
 | :---- | :---- | :---- |
-| **200** | Respuesta exitosa conforme al esquema | `{"data":[{"id":"33333333-3333-4333-8333-333333333333","code":"HIDRA_SCROLL","name":"La Hidra del Scroll","condition":"3 impulsos superados","period":{"from":"2026-10-01T03:00:00Z","to":"2026-10-08T03:00:00Z","time_zone":"America/Santiago"},"progress":{"current":2,"target":3,"details":{}},"completed":false,"completed_at":null}],"pagination":{"next_cursor":null,"has_more":false}}` |
+| **200** | Respuesta exitosa conforme al esquema | `{"data":[{"id":"33333333-3333-4333-8333-333333333333","code":"HIDRA_SCROLL","name":"La Hidra del Scroll","condition":"Superar 3 impulsos de uso durante la semana, uno en la mañana, uno en la tarde y uno en la noche. Un impulso se supera al completar una pausa vinculada a la intervención.","period":{"from":"2026-10-05T03:00:00Z","to":"2026-10-12T03:00:00Z","time_zone":"America/Santiago"},"progress":{"current":2,"target":3,"details":{"manana":true,"tarde":true,"noche":false,"historial_incompleto":false}},"completed":false,"completed_at":null}],"pagination":{"next_cursor":null,"has_more":false}}` |
 | **401** | Sesión ausente, inválida o caducada | `{"error":{"code":"UNAUTHENTICATED","message":"No autenticado","details":[],"request_id":"req_ejemplo"}}` |
 | **400** | Parámetros o filtros inválidos | `{"error":{"code":"INVALID_CURSOR","message":"No se puede completar la operación","details":[],"request_id":"req_ejemplo"}}` |
 | **422** | Validación de los campos de entrada | `{"error":{"code":"VALIDATION_ERROR","message":"Revise los campos indicados","details":[],"request_id":"req_ejemplo"}}` |

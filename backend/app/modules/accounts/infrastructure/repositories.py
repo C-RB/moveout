@@ -1,6 +1,5 @@
 import uuid
-from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, time
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -123,18 +122,15 @@ class SqlAccountRepository:
         return self.get(user_id)
 
     def profile_summary(self, user_id: uuid.UUID, time_zone: str, now: datetime) -> dict:
-        local_day = now.astimezone(ZoneInfo(time_zone)).date()
-        week_start = local_day - timedelta(days=local_day.weekday())
+        # challenge_completed se compone con el evaluador compartido de #45 (DEC-045-019).
         row = self._session.execute(
             text("""
                 SELECT
                   COALESCE((SELECT racha_actual FROM racha_usuario WHERE usuario_id = :user_id), 0) AS streak_days,
-                  COALESCE((SELECT completado FROM desafio_semanal
-                            WHERE usuario_id = :user_id AND semana_inicio = :week_start), false) AS challenge_completed,
                   (SELECT count(*) FROM trofeo_usuario
                     WHERE usuario_id = :user_id AND fecha_desbloqueo IS NOT NULL) AS trophies_unlocked
             """),
-            {"user_id": user_id, "week_start": week_start},
+            {"user_id": user_id},
         ).mappings().one()
         return dict(row)
 
