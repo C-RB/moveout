@@ -48,12 +48,6 @@ class EventosIntervenciones:
         """), parametros)
         return Acknowledgement(evento.event_id, "ACCEPTED", recepcion.astimezone(UTC))
 
-    def zona_pendiente_vigente(self, usuario: uuid.UUID, instante: datetime) -> str | None:
-        return self._sesion.scalar(text("""
-            SELECT zona_horaria FROM configuracion_pendiente
-             WHERE usuario_id = :usuario AND vigente_desde <= :instante
-        """), {"usuario": usuario, "instante": instante})
-
     def actualizar(self, usuario: uuid.UUID, intervencion: Intervention) -> None:
         self._sesion.execute(text("""
             UPDATE intervencion SET estado_intervencion = :estado, nivel_aplicado = :nivel,

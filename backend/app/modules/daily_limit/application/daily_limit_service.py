@@ -70,7 +70,8 @@ class DailyLimitService:
             return None
         if limit.pending is not None and limit.pending.values == values:
             return limit.pending
-        day = calcular_dia_logico(self._now(), self._limits.time_zone(user_id), limit.values.reset_time)
+        now = self._now()
+        day = calcular_dia_logico(now, self._limits.time_zone(user_id, now), limit.values.reset_time)
         return PendingLimit(values=values, effective_from=day.ends_at)
 
     def _apply_due_pending(self, user_id: uuid.UUID) -> DailyLimit:

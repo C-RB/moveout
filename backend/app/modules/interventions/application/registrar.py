@@ -43,5 +43,5 @@ class RegistrarEvento:
     def _fin_dia(self, evento: InterventionEvent) -> datetime:
         usuario, instante = evento.user_id, evento.occurred_at
         limite = effective_values(self._limites.get(usuario), instante)
-        zona = self._eventos.zona_pendiente_vigente(usuario, instante) or self._limites.time_zone(usuario)
+        zona = self._limites.time_zone(usuario, instante)
         return calcular_dia_logico(instante, zona, limite.reset_time).ends_at

@@ -84,9 +84,16 @@ class SqlDailyLimitRepository:
         self._session.execute(text("DELETE FROM limite_diario_pendiente WHERE usuario_id = :usuario"), parametros)
         return True
 
-    def time_zone(self, user_id: uuid.UUID) -> str:
+    def time_zone(self, user_id: uuid.UUID, at: datetime) -> str:
         zona = self._session.scalar(
-            text("SELECT zona_horaria FROM configuracion WHERE usuario_id = :usuario"), {"usuario": user_id}
+            text("""
+                SELECT COALESCE(p.zona_horaria, c.zona_horaria)
+                  FROM configuracion c
+                  LEFT JOIN configuracion_pendiente p
+                    ON p.usuario_id = c.usuario_id AND p.vigente_desde <= :instante
+                 WHERE c.usuario_id = :usuario
+            """),
+            {"usuario": user_id, "instante": at},
         )
         return zona or DEFAULT_TIME_ZONE
 
