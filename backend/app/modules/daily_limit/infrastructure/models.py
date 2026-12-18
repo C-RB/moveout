@@ -48,6 +48,7 @@ class DailyLimitRow(Base):
     max_extensiones_diarias: Mapped[int]
     fecha_actualizacion: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     version_registro: Mapped[int]
+    configuracion_vigente_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     apps: Mapped[list[DailyLimitAppRow]] = relationship(lazy="selectin", order_by=DailyLimitAppRow.paquete_app)
     pending: Mapped[PendingLimitRow | None] = relationship(lazy="selectin")

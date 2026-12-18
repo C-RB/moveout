@@ -49,8 +49,8 @@ class SqlMetricsRepository:
             UsageRow(
                 occurred_at=row["fecha_ocurrencia"],
                 app_package=row["paquete_app"],
-                usage_seconds=row["segundos_uso"],
-                openings=row["aperturas"],
+                usage_seconds=int(row["segundos_uso"]),
+                openings=int(row["aperturas"]),
                 session_seconds=float(row["session_seconds"]),
             )
             for row in rows

@@ -49,6 +49,7 @@ class UserConfiguration:
     time_zone: str
     updated_at: datetime
     version: int
+    zone_effective_from: datetime | None = None
 
 
 @dataclass(frozen=True)

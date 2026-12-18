@@ -14,6 +14,7 @@ from app.shared.schemas import Instant, PaginationOut
 MAX_PACKAGE_LENGTH = 255
 MAX_INTEGER = 2**31 - 1
 MAX_REASON_LENGTH = 500
+PATRON_PAQUETE_ANDROID = r"^(?:android|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+)$"
 
 
 class CoverageEventIn(BaseModel):
@@ -48,7 +49,7 @@ class FiltrosHistorialUso(BaseModel):
     hasta: Instant = Field(alias="to")
     app_package: str | None = Field(
         default=None,
-        pattern=r"^(?:android|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+)$",
+        pattern=PATRON_PAQUETE_ANDROID,
         description="Identificador de aplicación de Android o paquete del sistema `android`.",
     )
     limit: int = Field(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT)

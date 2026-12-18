@@ -33,6 +33,7 @@ def _to_entity(row: DailyLimitRow) -> DailyLimit:
         values=_values(row),
         version=row.version_registro,
         updated_at=row.fecha_actualizacion,
+        effective_from=row.configuracion_vigente_desde,
         pending=pending,
     )
 
@@ -59,7 +60,8 @@ class SqlDailyLimitRepository:
         aplicada = self._session.execute(
             text(
                 """UPDATE limite_diario l
-                      SET minutos_base = p.minutos_base,
+                      SET configuracion_vigente_desde = p.vigente_desde,
+                          minutos_base = p.minutos_base,
                           hora_reinicio = p.hora_reinicio,
                           extensiones_habilitadas = p.extensiones_habilitadas,
                           max_extensiones_diarias = p.max_extensiones_diarias
@@ -114,7 +116,10 @@ class SqlDailyLimitRepository:
         # La pendiente es parte del recurso: tocar_registro sube la versión aunque no cambie ninguna columna.
         tocada = self._session.execute(
             text(
-                """UPDATE limite_diario SET version_registro = version_registro
+                """UPDATE limite_diario SET configuracion_vigente_desde = CASE
+                           WHEN version_registro = 1 THEN coalesce(configuracion_vigente_desde, fecha_actualizacion)
+                           ELSE configuracion_vigente_desde
+                        END
                     WHERE usuario_id = :usuario AND version_registro = :version"""
             ),
             parametros,
